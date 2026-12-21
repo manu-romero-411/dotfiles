@@ -1,6 +1,0 @@
-#!/bin/bash
-set -e
-source /home/manuel/.local/lib/python3/bin/activate
-
-python /penguin/aplicaciones/retool/retoolgui.py "$@"
-exit $?
