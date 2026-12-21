@@ -1,37 +1,63 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# -----------------------------------------------------------------------------
+# display-only-hdmi
+# Enables only the HDMI output (at ~59.94 Hz) and disables every other output.
+#
+# Usage: display-only-hdmi fhd|1080p|hd|720p|mac|900p
+# -----------------------------------------------------------------------------
+
+# Do nothing while the gaming/media UI is running
 if [ -f /tmp/.is-gaming-media-ui-running ]; then
-        exit 0
+    echo "[INFO] Gaming/media UI is running, nothing to do"
+    exit 0
 fi
 
+# --- Configuration -----------------------------------------------------------
 HDMI="HDMI-A-1"
+#RATE=60.00
+RATE=59.94
 
-RES=""
+# --- Parse the resolution argument -------------------------------------------
 case ${1:-} in
-    "fhd"|"1080p") RES=1920x1080@60;;
-    "hd"|"720p") RES=1280x720@60;;
-    "mac"|"900p") RES=1440x900@60;;
-    *) echo "Valores válidos: fhd | 1080p | hd | 720p | mac | 900p"; exit 1;;
+    fhd|1080p) W=1920; H=1080;;
+    hd|720p)   W=1280; H=720;;
+    mac|900p)  W=1440; H=900;;
+    *) echo "Valid values: fhd | 1080p | hd | 720p | mac | 900p"; exit 1;;
 esac
 
-# Detectar si HDMI está conectado
-if kscreen-doctor -o | grep -q "Output: .* ${HDMI}" && \
-   kscreen-doctor -o | grep -A3 "${HDMI}" | grep -q "connected"; then
-    echo "[INFO] ${HDMI} detectado y conectado. Activando sólo esta pantalla..."
+JSON=$(kscreen-doctor -j)
 
-    # Activar HDMI con su modo preferido
-    kscreen-doctor output.${HDMI}.enable
-    kscreen-doctor output.${HDMI}.mode.1
-
-    # Desactivar todas las demás salidas conectadas
-    for OUT in $(kscreen-doctor -o | grep "Output:" | awk '{print $3}'); do
-        if [[ "$OUT" != "$HDMI" ]]; then
-            echo "[INFO] Desactivando ${OUT}"
-            kscreen-doctor output.${OUT}.disable
-            kscreen-doctor output.${HDMI}.mode.${RES}
-        fi
-    done
-else
-    echo "[WARN] ${HDMI} no está conectado. No se realizan cambios."
+# --- Check that the HDMI output is connected ---------------------------------
+if ! jq -e --arg o "$HDMI" '.outputs[] | select(.name==$o and .connected)' <<<"$JSON" >/dev/null; then
+    echo "[WARN] ${HDMI} is not connected. No changes made."
+    exit 0
 fi
+
+# --- Pick the mode with the refresh rate closest to $RATE --------------------
+MODE=$(jq -r --arg o "$HDMI" --argjson w "$W" --argjson h "$H" --argjson r "$RATE" '
+    .outputs[] | select(.name==$o)
+    | [.modes[] | select(.size.width==$w and .size.height==$h)]
+    | min_by((.refreshRate - $r) | if . < 0 then -. else . end)
+    | .id' <<<"$JSON")
+
+if [ -z "$MODE" ] || [ "$MODE" = "null" ]; then
+    echo "[ERROR] ${HDMI} has no ${W}x${H} mode"
+    exit 1
+fi
+
+echo "[INFO] ${HDMI} connected. Using mode ${MODE} (${W}x${H} @ ~${RATE} Hz)"
+
+# --- Enable HDMI and disable every other enabled output ----------------------
+ARGS=("output.${HDMI}.enable" "output.${HDMI}.mode.${MODE}")
+while IFS= read -r OUT; do
+    [ -n "$OUT" ] || continue
+    echo "[INFO] Disabling ${OUT}"
+    ARGS+=("output.${OUT}.disable")
+done < <(jq -r --arg o "$HDMI" '.outputs[] | select(.name!=$o and .enabled) | .name' <<<"$JSON")
+
+# --- Apply everything in a single call ---------------------------------------
+echo "[INFO] Applying configuration..."
+kscreen-doctor "${ARGS[@]}"
+echo "[INFO] Done"

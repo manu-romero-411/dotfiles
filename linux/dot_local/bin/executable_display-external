@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# -----------------------------------------------------------------------------
+# display-external
+# Turns the external monitor on/off via DDC/CI (VCP feature 0xD6 = power mode).
+#
+# Usage: display-external [off|on|help]
+# -----------------------------------------------------------------------------
+
+# Power mode: 4 = standby/off
+screen_off() {
+    echo "[INFO] Turning external screen off..."
+    ddcutil setvcp 0xd6 4
+}
+
+# Power mode: 1 = on
+screen_on() {
+    echo "[INFO] Turning external screen on..."
+    ddcutil setvcp 0xd6 1
+}
+
+help() {
+    echo "Software control for the external screen."
+    echo "Usage: $0 [off|on|help]"
+}
+
+invalid_argument() {
+    echo "[ERROR] Invalid argument: $*"
+    help
+    exit 1
+}
+
+# Install ddcutil and grant I2C access (Fedora)
+install_deps() {
+    echo "[INFO] ddcutil not found, installing..."
+    sudo dnf install -y ddcutil || sudo apt-get install -y ddcutil || exit 1
+    sudo usermod -aG i2c "$USER"
+    echo "[WARN] Log out and back in for the i2c group change to take effect"
+}
+
+if [ $# -ne 1 ]; then
+    invalid_argument "$@"
+fi
+
+if ! command -v ddcutil >/dev/null; then
+    install_deps
+fi
+
+case $1 in
+    off) screen_off;;
+    on) screen_on;;
+    -h|--help|help) help;;
+    *) invalid_argument "$@";;
+esac

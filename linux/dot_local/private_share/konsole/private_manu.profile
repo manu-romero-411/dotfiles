@@ -1,9 +1,9 @@
 [Appearance]
 ColorScheme=Linux
-Font=Hack,11,-1,7,400,0,0,0,0,0,0,0,0,0,0,1
+Font=Terminus,12,-1,5,500,0,0,0,0,0,0,0,0,0,0,1,Medium
 
 [General]
 Name=manu
 Parent=FALLBACK/
-TerminalColumns=80
-TerminalRows=25
+TerminalColumns=100
+TerminalRows=30

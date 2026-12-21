@@ -1,24 +1,98 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "[INFO] Restaurando pantallas conectadas..."
+# -----------------------------------------------------------------------------
+# display-restore-layout
+# Restores the default dual-screen layout: laptop panel on the left, HDMI on the right.
+#
+# Usage:
+#   display-restore-layout          # internal panel at 144 Hz + VRR
+#   VRR=0 display-restore-layout    # internal panel at 60 Hz, VRR off
+# -----------------------------------------------------------------------------
 
-# Detectar salidas conectadas
-CONNECTED=$(kscreen-doctor -o | awk '/Output:/ {out=$3} /connected/ {print out}')
+# --- Configuration -----------------------------------------------------------
+INTERNAL="eDP-1"
+EXTERNAL="HDMI-A-1"
 
-# Activar cada salida con su modo preferido
-for OUT in $CONNECTED; do
-    echo "[INFO] Activando ${OUT}"
-    kscreen-doctor output.${OUT}.enable
-    kscreen-doctor output.${OUT}.mode.1
-done
+VRR="${VRR:-0}"            # 1 = high refresh + VRR, 0 = low refresh, no VRR
+INTERNAL_W=1920
+INTERNAL_H=1080
+INTERNAL_HZ_VRR=144        # refresh rate used when VRR is enabled
+INTERNAL_HZ_NOVRR=60       # refresh rate used when VRR is disabled
 
-# Si existen eDP-1 y HDMI-A-1, colocarlas en disposición clásica
-if echo "$CONNECTED" | grep -q "eDP-1" && echo "$CONNECTED" | grep -q "HDMI-A-1"; then
-    echo "[INFO] Colocando eDP-1 a la izquierda y HDMI-A-1 a la derecha"
-    kscreen-doctor \
-    output.eDP-1.enable \
-    output.eDP-1.position.0,513 \
-    output.HDMI-A-1.enable \
-    output.HDMI-A-1.position.1920,0
+EXTERNAL_W=1920
+EXTERNAL_H=1080
+#EXTERNAL_HZ=60.00
+EXTERNAL_HZ=59.94          # NTSC-style rate, not the 60.00 "preferred" mode
+
+# --- Helpers -----------------------------------------------------------------
+JSON=$(kscreen-doctor -j)
+
+# Returns success if the given output exists and is connected
+connected() {
+    jq -e --arg o "$1" '.outputs[] | select(.name==$o and .connected)' <<<"$JSON" >/dev/null
+}
+
+# Prints the ID of the mode with the given resolution whose refresh rate is closest to the requested one
+# Args: output width height rate
+pick_mode() {
+    jq -r --arg o "$1" --argjson w "$2" --argjson h "$3" --argjson r "$4" '
+        .outputs[] | select(.name==$o)
+        | [.modes[] | select(.size.width==$w and .size.height==$h)]
+        | min_by((.refreshRate - $r) | if . < 0 then -. else . end)
+        | .id' <<<"$JSON"
+}
+
+# --- Build the kscreen-doctor arguments --------------------------------------
+echo "[INFO] Restoring connected displays..."
+ARGS=()
+
+# Internal panel: enable, pick refresh rate and VRR policy according to $VRR
+if connected "$INTERNAL"; then
+    if [ "$VRR" = "1" ]; then
+        HZ="$INTERNAL_HZ_VRR"; POLICY="automatic"
+        echo "[INFO] ${INTERNAL}: ${INTERNAL_W}x${INTERNAL_H} @ ~${HZ} Hz, VRR enabled"
+    else
+        HZ="$INTERNAL_HZ_NOVRR"; POLICY="never"
+        echo "[INFO] ${INTERNAL}: ${INTERNAL_W}x${INTERNAL_H} @ ~${HZ} Hz, VRR disabled"
+    fi
+
+    MODE=$(pick_mode "$INTERNAL" "$INTERNAL_W" "$INTERNAL_H" "$HZ")
+    if [ -z "$MODE" ] || [ "$MODE" = "null" ]; then
+        echo "[ERROR] ${INTERNAL} has no ${INTERNAL_W}x${INTERNAL_H} mode"
+        exit 1
+    fi
+    ARGS+=("output.${INTERNAL}.enable" "output.${INTERNAL}.mode.${MODE}"
+           "output.${INTERNAL}.vrrpolicy.${POLICY}" "output.${INTERNAL}.scale.1")
+else
+    echo "[WARN] ${INTERNAL} is not connected, skipping"
+fi
+
+# External display: enable and pick the mode closest to 59.94 Hz
+if connected "$EXTERNAL"; then
+    echo "[INFO] ${EXTERNAL}: ${EXTERNAL_W}x${EXTERNAL_H} @ ~${EXTERNAL_HZ} Hz"
+
+    MODE=$(pick_mode "$EXTERNAL" "$EXTERNAL_W" "$EXTERNAL_H" "$EXTERNAL_HZ")
+    if [ -z "$MODE" ] || [ "$MODE" = "null" ]; then
+        echo "[ERROR] ${EXTERNAL} has no ${EXTERNAL_W}x${EXTERNAL_H} mode"
+        exit 1
+    fi
+    ARGS+=("output.${EXTERNAL}.enable" "output.${EXTERNAL}.mode.${MODE}")
+else
+    echo "[WARN] ${EXTERNAL} is not connected, skipping"
+fi
+
+# Layout: only when both displays are present
+if connected "$INTERNAL" && connected "$EXTERNAL"; then
+    echo "[INFO] Layout: ${INTERNAL} on the left, ${EXTERNAL} on the right"
+    ARGS+=("output.${INTERNAL}.position.0,510" "output.${EXTERNAL}.position.1920,0")
+fi
+
+# --- Apply everything in a single call ---------------------------------------
+if [ ${#ARGS[@]} -gt 0 ]; then
+    echo "[INFO] Applying configuration..."
+    kscreen-doctor "${ARGS[@]}"
+    echo "[INFO] Done"
+else
+    echo "[WARN] No known outputs connected, nothing to do"
 fi

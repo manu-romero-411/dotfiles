@@ -1,12 +1,19 @@
 #!/bin/bash
 
+# 1. Iniciar la máquina virtual
+echo "Iniciando win11-nogpu..."
 virsh start win11-nogpu
-#virt-manager --connect qemu:///system --show-domain-console win11-nogpu
 
-#while ! timeout 0.2 ping -c 1 -n 192.168.122.101 &> /dev/null; do
-	true
-#done
+# 2. Esperar a que el puerto 3389 (RDP) responda
+IP="192.168.121.100"
+PUERTO=3389
 
-#sleep 4
-#remmina -c /home/manuel/.local/share/remmina/group_rdp_win11-nogpu_192-168-122-101.remmina
-#exit $?
+echo "Esperando a que el puerto $PUERTO en $IP esté disponible..."
+while ! nc -z -w 2 "$IP" "$PUERTO"; do
+    sleep 2
+done
+
+echo "¡Puerto abierto! Lanzando Remmina..."
+
+# 3. Ejecutar Remmina
+remmina -c /var/penguin/sistemos/winbox.remmina

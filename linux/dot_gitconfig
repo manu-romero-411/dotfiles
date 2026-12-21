@@ -7,3 +7,6 @@
 	email = "manu4.2012@gmail.com"
 [init]
 	defaultBranch = main
+[safe]
+	directory = /var/penguintb/zaaaaa/desarrollo/vfio-overpower
+	directory = /var/penguintb/zaaaaa/desarrollo/manu-vfio-stuff

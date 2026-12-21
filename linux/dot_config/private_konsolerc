@@ -10,5 +10,8 @@ RememberWindowSize=false
 [MainWindow]
 MenuBar=Enabled
 
+[Notification Messages]
+CloseAllTabs=true
+
 [UiSettings]
 ColorScheme=
