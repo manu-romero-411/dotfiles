@@ -1,0 +1,35 @@
+# Las rutas son las de DESTINO (relativas a $HOME), no las del repo
+{{ if ne .chezmoi.os "linux" }}
+.bashrc
+.bashrc.d
+.profile
+.config
+.local
+{{ end }}
+{{ if ne .chezmoi.os "darwin" }}
+.zshrc
+.zshrc.d
+.zshenv
+{{ end }}
+
+# --- KDE Plasma ---
+{{ if not .kde }}
+.config/dolphinrc
+.config/konsolerc
+.config/kwriterc
+.local/share/dolphin
+.local/share/konsole
+.local/share/kwrite
+.local/share/kio
+.local/share/kxmlgui5
+.local/share/color-schemes
+.local/share/org.kde.syntax-highlighting
+.local/state/dolphinstaterc
+.local/state/konsolestaterc
+.config/katerc
+.config/kdeglobals
+.local/bin/display-external
+.local/bin/plasmashell-restart
+.local/bin/display-only-hdmi
+.local/bin/display-restore-layout
+{{ end }}
