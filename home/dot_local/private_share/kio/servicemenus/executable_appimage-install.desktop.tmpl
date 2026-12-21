@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.appimage;application/x-appimage;application/x-iso9660-appimage;
+Actions=install;remove;
+
+[Desktop Action install]
+Name=Instalar AppImage
+Icon=system-software-install
+Exec={{ .chezmoi.homeDir }}/.local/bin/appimage-install %f
+
+[Desktop Action remove]
+Name=Desinstalar AppImage
+Icon=edit-delete
+Exec={{ .chezmoi.homeDir }}/.local/bin/appimage-install --remove %f

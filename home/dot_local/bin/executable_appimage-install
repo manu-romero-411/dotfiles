@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# appimage-install FICHERO.AppImage          instala
+# appimage-install --remove [FICHERO|nombre] desinstala
+set -euo pipefail
+
+STORE="${APPIMAGE_DIR:-$HOME/.local/lib/appimages}"
+BIN="$HOME/.local/apps"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+APPS="$DATA/applications"
+ICONS="$DATA/icons/appimage"
+MARK="# appimage-install:"
+TITLE="Instalar AppImage"
+
+die()  { zenity --error --no-markup --title="$TITLE" --text="$1" 2>/dev/null || true; echo "$1" >&2; exit 1; }
+info() { zenity --info --no-markup --title="$TITLE" --text="$1" 2>/dev/null || true; }
+ask()  { zenity --question --no-markup --title="$TITLE" --text="$1" 2>/dev/null; }
+refresh() {
+    update-desktop-database "$APPS" 2>/dev/null || true
+    command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
+}
+# ruta del AppImage al que apunta un wrapper nuestro
+target() { sed -n "s|^$MARK ||p" "$1" 2>/dev/null; }
+
+command -v zenity >/dev/null || { echo "falta zenity" >&2; exit 1; }
+
+remove() {
+    local arg="${1:-}" name="" w
+    local -a names=()
+    for w in "$BIN"/*; do
+        [[ -f $w && -n $(target "$w") ]] || continue
+        names+=("${w##*/}")
+        if [[ -n $arg && ( ${w##*/} == "$arg" || $(target "$w") == "$(realpath -m -- "$arg")" ) ]]; then
+            name=${w##*/}
+        fi
+    done
+    if [[ -z $name ]]; then
+        [[ -z $arg ]] || die "No está instalado: $arg"
+        (( ${#names[@]} )) || die "No hay AppImages instalados."
+        name=$(zenity --list --title="Desinstalar AppImage" --column=Comando "${names[@]}") || exit 0
+    fi
+    local img; img=$(target "$BIN/$name")
+    ask "¿Desinstalar «$name»?" || exit 0
+    rm -f -- "$BIN/$name" "$APPS/appimage-$name.desktop" "$ICONS/$name".{png,svg}
+    if [[ -f $img ]] && ask "¿Borrar también el fichero?
+$img"; then rm -f -- "$img"; fi
+    refresh
+    info "«$name» desinstalado."
+}
+
+if [[ ${1:-} == --remove ]]; then remove "${2:-}"; exit; fi
+
+[[ $# -eq 1 && -f $1 ]] || die "Uso: appimage-install FICHERO.AppImage"
+src=$(realpath -- "$1")
+
+# nombre propuesto: sin extensión, versión ni arquitectura
+def=$(basename -- "$src")
+def=${def%.[Aa]pp[Ii]mage}
+def=$(sed -E 's/[-_. ](v?[0-9]+\.[0-9].*|x86[-_]64.*|amd64.*|aarch64.*|linux.*)$//I; s/ +/-/g' <<<"$def")
+name=$(zenity --entry --title="$TITLE" --text="Nombre del comando:" --entry-text="${def,,}") || exit 0
+[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || die "Nombre no válido: $name"
+
+wrapper="$BIN/$name"
+if [[ -e $wrapper ]]; then
+    [[ -n $(target "$wrapper") ]] || die "$wrapper existe y no lo creó este instalador."
+    ask "«$name» ya está instalado. ¿Reemplazar?" || exit 0
+elif other=$(command -v -- "$name"); then
+    ask "Ya existe un comando «$name» ($other). ¿Continuar?" || exit 0
+fi
+
+mkdir -p "$STORE" "$BIN" "$APPS" "$ICONS"
+dest="$STORE/$(basename -- "$src")"
+if [[ $src != "$dest" ]]; then
+    [[ ! -e $dest ]] || ask "Ya existe $dest. ¿Sobrescribir?" || exit 0
+    mv -f -- "$src" "$dest"
+fi
+chmod +x "$dest"
+
+# --- metadatos embebidos (solo AppImage tipo 2) ---
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+root="$tmp/squashfs-root"
+extract() { (cd "$tmp" && timeout 60 "$dest" --appimage-extract "$1" >/dev/null 2>&1) || true; }
+# extrae siguiendo la cadena de enlaces simbólicos (.DirIcon suele serlo)
+resolve() {
+    local p=$1 link i
+    for i in 1 2 3 4 5; do
+        extract "$p"
+        [[ -L $root/$p ]] || break
+        link=$(readlink "$root/$p")
+        [[ $link == /* ]] && return 1
+        p=$(realpath -ms --relative-to="$root" "$(dirname "$root/$p")/$link")
+    done
+    [[ -f $root/$p && $(realpath "$root/$p") == "$root"/* ]] && echo "$root/$p"
+}
+
+desk="" icon=""
+if [[ $(dd if="$dest" bs=1 skip=8 count=3 2>/dev/null | od -An -tx1 | tr -d ' ') == 414902 ]]; then
+    extract '*.desktop'
+    for f in "$root"/*.desktop; do
+        [[ -e $f || -L $f ]] || continue
+        desk=$(resolve "${f##*/}") || desk=""
+        break
+    done
+    icon=$(resolve .DirIcon) || icon=""
+    if [[ -z $icon && -n $desk ]]; then
+        key=$(sed -n 's/^Icon=//p' "$desk" | head -1)
+        for ext in svg png; do
+            [[ -n $key ]] && icon=$(resolve "$key.$ext") && break
+            icon=""
+        done
+    fi
+fi
+
+# clave de la sección [Desktop Entry] del .desktop embebido
+get() { [[ -n $desk ]] && awk -v k="$1=" '/^\[/{s=($0=="[Desktop Entry]")} s && index($0,k)==1{print substr($0,length(k)+1); exit}' "$desk" || true; }
+
+iconline=application-x-executable
+if [[ -n $icon ]]; then
+    ext=png; head -c 512 "$icon" | grep -qa '<svg\|<?xml' && ext=svg
+    rm -f "$ICONS/$name".{png,svg}
+    cp -- "$icon" "$ICONS/$name.$ext"
+    iconline="$ICONS/$name.$ext"
+fi
+
+printf '#!/usr/bin/env bash\n%s %s\nexec %q "$@"\n' "$MARK" "$dest" "$dest" > "$wrapper"
+chmod +x "$wrapper"
+
+label=$(get Name); code=$(get Exec | grep -o '%[fFuU]' | head -1 || true)
+{
+    echo "[Desktop Entry]"
+    echo "Type=Application"
+    echo "Name=${label:-$name}"
+    echo "Exec=\"$wrapper\" ${code:-%F}"
+    echo "Icon=$iconline"
+    for k in Comment Categories MimeType StartupWMClass Terminal; do
+        v=$(get $k); [[ -z $v ]] || echo "$k=$v"
+    done
+} > "$APPS/appimage-$name.desktop"
+refresh
+info "Instalado. Comando: $name"

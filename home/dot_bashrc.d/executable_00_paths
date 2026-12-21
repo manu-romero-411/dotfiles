@@ -1,11 +1,13 @@
 #!/bin/bash
 
-# set PATH so it includes user's private bin if it exists
-if [ -d "$HOME/.local/bin" ] ; then
-    PATH="$HOME/.local/bin:$PATH"
-fi
+_path_add() {
+    [ -d "$1" ] || return 0
+    case ":$PATH:" in
+        *":$1:"*) ;;
+        *) PATH="$1:$PATH" ;;
+    esac
+}
 
-# set PATH so it includes app wrappers
-if [ -d "$HOME/.local/apps" ] ; then
-    PATH="$HOME/.local/apps:$PATH"
-fi
+_path_add "$HOME/.local/bin"
+_path_add "$HOME/.local/apps"   # wrappers generados (appimage-install)
+unset -f _path_add
