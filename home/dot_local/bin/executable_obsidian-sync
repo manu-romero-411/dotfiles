@@ -2,13 +2,25 @@
 
 set -uo pipefail
 
-VAULT="/var/penguin/documentos/manuVault"
+# Settings, overridable in the .conf file
+VAULT_NAME=manuVault
+BRANCHES=(ryzencraft macbook movil) # one branch per device
+DEVICE=${HOSTNAME%%.*}               # branch of this device
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/obsidian-sync.conf"
+# shellcheck source=/dev/null
+[[ -r $CONF ]] && source "$CONF"
+
+if [[ " ${BRANCHES[*]} " != *" $DEVICE "* ]]; then
+	echo "[ERROR] '$DEVICE' is not a vault branch (${BRANCHES[*]}). Set DEVICE in $CONF"
+	exit 1
+fi
+
+VAULT="$(xdg-user-dir DOCUMENTS)/$VAULT_NAME"
 if [ ! -d "$VAULT" ]; then
 	echo "[ERROR] Directory $VAULT does not exist"
 	exit 1
 fi
-
-DEVICE=ryzencraft
 
 function git_add(){
 	git add .obsidian
@@ -16,24 +28,25 @@ function git_add(){
 	git add -A
 }
 
-cd "$VAULT"
+cd "$VAULT" || exit 1
 git_add
 
 echo "=== COMMIT ==="
 git commit -m "Commit from $DEVICE - $(date)"
 
 echo "=== MERGE ==="
-for i in movil macbook; do
-        git fetch origin $i
+for i in "${BRANCHES[@]}"; do
+        [[ $i == "$DEVICE" ]] && continue
+        git fetch origin "$i"
         find .git/objects -type f -empty -print -delete
-        git merge -m "Merge changes from $i into $DEVICE - $(date)" --no-ff origin/$i
+        git merge -m "Merge changes from $i into $DEVICE - $(date)" --no-ff "origin/$i"
 	git checkout --theirs *
         find .git/objects -type f -empty -print -delete
 done
 git_add
 git commit -a -m "Merge - $(date)"
 echo "=== PUSH ==="
-git push -u origin $DEVICE
+git push -u origin "$DEVICE"
 #if pidof obsidian; then
 #	killall obsidian
 #	xdg-open /usr/share/applications/obsidian.desktop

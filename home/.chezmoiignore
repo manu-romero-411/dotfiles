@@ -28,8 +28,17 @@
 .local/state/konsolestaterc
 .config/katerc
 .config/kdeglobals
-.local/bin/display-external
 .local/bin/plasmashell-restart
 .local/bin/display-only-hdmi
 .local/bin/display-restore-layout
 {{ end }}
+
+# --- Per-machine layers (see .chezmoidata/layers.yaml) ---
+{{- $enabled := index .hostLayers .chezmoi.hostname | default list }}
+{{- range $layer, $targets := .layers }}
+{{-   if not (has $layer $enabled) }}
+{{-     range $targets }}
+{{ . }}
+{{-     end }}
+{{-   end }}
+{{- end }}

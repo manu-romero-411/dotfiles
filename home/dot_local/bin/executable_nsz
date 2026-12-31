@@ -1,6 +1,0 @@
-#!/bin/bash
-
-DIR=/var/penguin/aplicaciones/nsz
-
-python "$DIR/nsz.py" "${@}"
-exit $?

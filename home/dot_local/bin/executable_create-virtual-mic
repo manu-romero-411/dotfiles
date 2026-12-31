@@ -1,46 +1,54 @@
 #!/usr/bin/env bash
-set -e
+# create-virtual-mic: one virtual microphone per audio output, capturing what
+# it plays (like "Stereo Mix" on Windows). Works with PipeWire and PulseAudio.
+# Run it again after plugging in another output.
+#
+#   create-virtual-mic [--enable|--disable|-d]
+set -euo pipefail
 
-OUT_HDMI="alsa_output.pci-0000_01_00.1.hdmi-stereo"
-OUT_ANALOG="alsa_output.pci-0000_05_00.6.analog-stereo"
-
-SRC_HDMI="virtual_mic_hdmi"
-SRC_ANALOG="virtual_mic_analog"
+PREFIX=virtual_mic_
 
 cleanup() {
-    local found=0
-    for name in "$SRC_HDMI" "$SRC_ANALOG"; do
-        while read -r mid _; do
-            pactl unload-module "$mid" 2>/dev/null && echo "  unloaded $name ($mid)" && found=1
-        done < <(pactl list short modules | grep "source_name=${name}")
-    done
-    [[ $found -eq 1 ]] && echo "✓ Cleanup done" || echo "Nothing to clean"
+    local id found=0
+    while read -r id; do
+        pactl unload-module "$id" && found=1
+    done < <(pactl list short modules | awk -v p="source_name=$PREFIX" 'index($0, p) {print $1}')
+    if ((found)); then
+        echo "[ OK ] Virtual microphones removed"
+    else
+        echo "[INFO] No virtual microphones to remove"
+    fi
+}
+
+# Lines of "sink name<TAB>description"
+list_sinks() {
+    LC_ALL=C pactl list sinks | awk '
+        $1 == "Name:" { name = $2 }
+        $1 == "Description:" { sub(/^[[:space:]]*Description: /, ""); print name "\t" $0 }'
 }
 
 case "${1:-}" in
-    -d|--disable) cleanup; exit 0 ;;
-    ""|--enable)  ;;
-    *) echo "Usage: $0 [--enable|--disable|-d]" >&2; exit 1 ;;
+    -d | --disable) cleanup; exit 0 ;;
+    "" | --enable) ;;
+    *) echo "Usage: ${0##*/} [--enable|--disable|-d]" >&2; exit 2 ;;
 esac
 
-cleanup 2>/dev/null || true
+cleanup > /dev/null
 
-for mon in "${OUT_HDMI}.monitor" "${OUT_ANALOG}.monitor"; do
-    pactl list short sources | awk '{print $2}' | grep -q "^${mon}$" \
-        || echo "Warning: monitor not found: ${mon}" >&2
-done
+created=0
+while IFS=$'\t' read -r sink description; do
+    # Module arguments are split on spaces, so keep the name in one word
+    label=$(printf '%s' "$description" | tr -cs 'A-Za-z0-9._-' '_')
+    if pactl load-module module-remap-source \
+        source_name="$PREFIX${sink//[^A-Za-z0-9_]/_}" \
+        master="$sink.monitor" \
+        source_properties=device.description="Loopback_${label%_}" \
+        channels=2 > /dev/null; then
+        echo "[ OK ] Loopback of: $description"
+        created=$((created + 1))
+    else
+        echo "[WARN] Could not create the loopback of: $description" >&2
+    fi
+done < <(list_sinks)
 
-pactl load-module module-remap-source \
-    source_name="$SRC_HDMI" \
-    master="${OUT_HDMI}.monitor" \
-    source_properties=device.description="hdmi_loopback" \
-    channels=2
-
-pactl load-module module-remap-source \
-    source_name="$SRC_ANALOG" \
-    master="${OUT_ANALOG}.monitor" \
-    source_properties=device.description="analog_loopback" \
-    channels=2
-
-echo "✓ Virtual microphones enabled:"
-pactl list short sources | grep -E "$SRC_HDMI|$SRC_ANALOG"
+((created)) || { echo "[ERR ] No virtual microphone was created" >&2; exit 1; }

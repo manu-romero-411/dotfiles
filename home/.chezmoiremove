@@ -1,0 +1,14 @@
+# Targets deleted from $HOME on "chezmoi apply" (paths relative to $HOME)
+.local/bin/1g1r-romset-generator-manu
+.local/bin/batocera-parse-favourites
+.local/bin/chdman-tool
+.local/bin/kbd-cyan
+.local/bin/kbd-green
+.local/bin/kbd-orange
+.local/bin/kbd-purple
+.local/bin/libvirt-usb-attach
+.local/bin/m3u-generator
+.local/bin/m3u-organizer
+.local/bin/nsz
+.local/bin/vfio-start-vm
+.local/bin/vfio-win11-nogpu

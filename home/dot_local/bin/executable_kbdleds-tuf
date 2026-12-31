@@ -1,177 +1,155 @@
-#!/bin/bash
-# =============================================================================
-# asus-tuf-kbd-rgb.sh
-# ASUS TUF A15 keyboard RGB control through sysfs
-# No external dependencies: asusctl or similar is not needed.
-# Works on any Linux distribution with the asus-wmi module loaded.
-#
-# Format written to sysfs: "1 <MODE> <R> <G> <B> <SPEED>"
-#   MODE:      0=Static  1=Breath  2=Rainbow
-#   R/G/B:     0-255
-#   SPEED:     0=Low  1=Medium  2=High
-#
-# Usage:
-#   ./asus-tuf-kbd-rgb.sh --mode static --color 255 0 128 --brightness 3
-#   ./asus-tuf-kbd-rgb.sh --mode breathe --color 0 180 255 --speed medium --brightness 2
-#   ./asus-tuf-kbd-rgb.sh --mode rainbow --speed high --brightness 3
-#   ./asus-tuf-kbd-rgb.sh --brightness 0         # turn the LEDs off
-#   ./asus-tuf-kbd-rgb.sh --detect               # detect the sysfs paths
-# =============================================================================
+#!/usr/bin/env bash
+# kbdleds-tuf: keyboard lighting of the ASUS TUF A15.
+# Uses asusctl; without it, writes to the sysfs files of the asus-wmi driver.
+# Defaults and color names: ~/.config/kbdleds-tuf.conf
+set -euo pipefail
 
-# --- Candidate sysfs paths (tried in order, the first existing one wins) ---
-RGB_PATHS=(
-    "/sys/class/leds/asus::kbd_backlight/kbd_rgb_mode"
-    "/sys/devices/platform/asus-nb-wmi/leds/asus::kbd_backlight/kbd_rgb_mode"
-    "/sys/class/leds/asus-nb-wmi::kbd_backlight/kbd_rgb_mode"
-)
-BRIGHTNESS_PATHS=(
-    "/sys/class/leds/asus::kbd_backlight/brightness"
-    "/sys/devices/platform/asus-nb-wmi/leds/asus::kbd_backlight/brightness"
-    "/sys/class/leds/asus-nb-wmi::kbd_backlight/brightness"
-)
+DEFAULT_MODE=static
+DEFAULT_COLOR="#ffffff"
+DEFAULT_SPEED=low
+declare -A COLORS=()
 
-# =============================================================================
-# Helpers
-# =============================================================================
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/kbdleds-tuf.conf"
+# shellcheck source=/dev/null
+[[ -r $CONF ]] && source "$CONF"
+
+SYSFS_DIRS=(
+    "/sys/class/leds/asus::kbd_backlight"
+    "/sys/devices/platform/asus-nb-wmi/leds/asus::kbd_backlight"
+    "/sys/class/leds/asus-nb-wmi::kbd_backlight"
+)
 
 SILENT=false
 
-info() { $SILENT || echo "[INFO]  $*"; }
-err()  { echo "[ERROR] $*" >&2; exit 1; }
+info() { $SILENT || echo "[INFO] $*"; }
+die()  { echo "[ERR ] $*" >&2; exit 1; }
 
-find_path() {
-    for p in "$@"; do [[ -e "$p" ]] && echo "$p" && return 0; done
-    return 1
+usage() {
+    cat <<USAGE
+Usage: ${0##*/} [OPTIONS]
+
+  --mode       static|breathe|rainbow  Lighting mode (default: $DEFAULT_MODE)
+  --color      NAME | #rrggbb | R G B  Color (default: $DEFAULT_COLOR), unused in rainbow mode
+  --speed      low|medium|high         Effect speed (default: $DEFAULT_SPEED)
+  --brightness 0|1|2|3                 LED brightness, 0 is off
+  --detect                             Show which backend would be used
+  --silent                             Quiet mode
+  --help                               Show this help
+
+Color names: ${!COLORS[*]}
+With only --brightness, the current effect is kept.
+USAGE
 }
 
-sysfs_write() {
-    local path="$1" value="$2"
-    if [[ -w "$path" ]]; then
-        echo "$value" > "$path"
-    elif command -v sudo &>/dev/null; then
-        echo "$value" | sudo tee "$path" > /dev/null
+# Prints rrggbb for a color name or #rrggbb
+to_hex() {
+    local value=$1
+    [[ $value != "#"* && -n ${COLORS[$value]:-} ]] && value=${COLORS[$value]}
+    value=${value#\#}
+    [[ $value =~ ^[0-9a-fA-F]{6}$ ]] || die "Unknown color: '$1' (names: ${!COLORS[*]})"
+    echo "${value,,}"
+}
+
+# --- asusctl backend -------------------------------------------------------
+asusctl_effect() { # mode rrggbb speed
+    local speed=$3
+    [[ $speed == medium ]] && speed=med
+    case $1 in
+        static)  asusctl aura effect static -c "$2" ;;
+        breathe) asusctl aura effect breathe --colour "$2" --colour2 000000 --speed "$speed" ;;
+        rainbow) asusctl aura effect rainbow-cycle --speed "$speed" ;;
+    esac
+}
+
+asusctl_brightness() { # 0-3
+    local levels=(off low med high)
+    asusctl leds set "${levels[$1]}"
+}
+
+# --- sysfs backend ---------------------------------------------------------
+sysfs_path() { # file name
+    local dir
+    for dir in "${SYSFS_DIRS[@]}"; do
+        [[ -e $dir/$1 ]] && echo "$dir/$1" && return
+    done
+    die "No '$1' file in sysfs. Is the asus-wmi module loaded?"
+}
+
+sysfs_write() { # file name, value
+    local path
+    path=$(sysfs_path "$1")
+    if [[ -w $path ]]; then
+        echo "$2" > "$path"
     else
-        err "No write permission on '$path' and sudo is not available."
+        echo "$2" | sudo tee "$path" > /dev/null
     fi
 }
 
-# =============================================================================
-# Detection
-# =============================================================================
-
-cmd_detect() {
-    info "Looking for the ASUS TUF keyboard sysfs paths..."
-    echo ""
-    local rgb_found brt_found
-    rgb_found=$(find_path "${RGB_PATHS[@]}")        && info "  RGB mode : $rgb_found"  || info "  [!] RGB path not found"
-    brt_found=$(find_path "${BRIGHTNESS_PATHS[@]}") && info "  Brightness: $brt_found" || info "  [!] Brightness path not found"
-    echo ""
-    info "Loaded asus/wmi modules:"
-    lsmod | grep -iE "asus|wmi" || info "  (none, try: modprobe asus-wmi)"
+sysfs_effect() { # mode rrggbb speed
+    local -A modes=([static]=0 [breathe]=1 [rainbow]=2) speeds=([low]=0 [medium]=1 [high]=2)
+    # Format of the driver: "1 <mode> <R> <G> <B> <speed>"
+    sysfs_write kbd_rgb_mode \
+        "1 ${modes[$1]} $((16#${2:0:2})) $((16#${2:2:2})) $((16#${2:4:2})) ${speeds[$3]}"
 }
 
-# =============================================================================
-# Help
-# =============================================================================
-
-usage() {
-    cat <<EOF
-Usage: $0 [OPTIONS]
-
-  --mode       <static|breathe|rainbow>  Lighting mode         (default: static)
-  --color      <R> <G> <B> | #rrggbb     RGB color 0-255       (default: 255 255 255)
-                                         Ignored in rainbow mode
-  --speed      <low|medium|high>         Effect speed          (default: low)
-  --brightness <0|1|2|3>                 LED brightness        (default: 3)
-                                         0=off, 3=maximum
-  --detect                               Detect the sysfs paths and exit
-  --silent                               Quiet mode
-  --help                                 Show this help
-
-EXAMPLES:
-  $0 --mode static  --color 255 0 128 --brightness 3
-  $0 --mode breathe --color 0 100 255 --speed medium --brightness 2
-  $0 --mode rainbow --speed high --brightness 3
-  $0 --brightness 0
-EOF
+sysfs_brightness() { # 0-3
+    sysfs_write brightness "$1"
 }
 
-# =============================================================================
-# Argument parsing
-# =============================================================================
+# --- arguments -------------------------------------------------------------
+mode="" color="" speed="" brightness="" detect=false
 
-ARG_MODE="static"
-ARG_R=255; ARG_G=255; ARG_B=255
-ARG_SPEED=3  # default speed
-ARG_BRIGHTNESS=3
-DO_DETECT=false
-
-while [[ $# -gt 0 ]]; do
-    case "$1" in
-        --mode)
-            ARG_MODE="$2"; shift 2 ;;
+while (($#)); do
+    case $1 in
+        --mode | --speed | --brightness)
+            (($# >= 2)) || die "$1 needs a value"
+            declare "${1#--}=$2"
+            shift 2 ;;
         --color)
-            if [[ "$2" =~ ^#([0-9a-fA-F]{6})$ ]]; then
-                ARG_R=$(( 16#${BASH_REMATCH[1]:0:2} ))
-                ARG_G=$(( 16#${BASH_REMATCH[1]:2:2} ))
-                ARG_B=$(( 16#${BASH_REMATCH[1]:4:2} ))
-                shift 2
-            elif [[ "$2" =~ ^[0-9]+$ && "$3" =~ ^[0-9]+$ && "$4" =~ ^[0-9]+$ ]]; then
-                ARG_R="$2"; ARG_G="$3"; ARG_B="$4"
-                (( ARG_R <= 255 && ARG_G <= 255 && ARG_B <= 255 )) || \
-                    err "--color: RGB values out of range [0-255] (R=$ARG_R G=$ARG_G B=$ARG_B)"
+            (($# >= 2)) || die "--color needs a value"
+            if [[ $2 =~ ^[0-9]+$ ]]; then
+                if ! { (($# >= 4)) && [[ $3 =~ ^[0-9]+$ && $4 =~ ^[0-9]+$ ]] \
+                    && (($2 <= 255 && $3 <= 255 && $4 <= 255)); }; then
+                    die "--color needs three numbers from 0 to 255"
+                fi
+                color=$(printf '#%02x%02x%02x' "$2" "$3" "$4")
                 shift 4
             else
-                err "--color needs '#rrggbb' or three integers 0-255 (e.g. --color 255 0 128)"
+                color=$2
+                shift 2
             fi ;;
-        --speed)
-            case "$2" in
-                high)   ARG_SPEED=2 ;;
-                medium) ARG_SPEED=1 ;;
-                low)    ARG_SPEED=0 ;;
-                *) err "Unknown speed: '$2'. Use: low, medium, high" ;;
-            esac
-            shift 2 ;;
-        --brightness)
-            ARG_BRIGHTNESS="$2"
-            [[ "$ARG_BRIGHTNESS" =~ ^[0-3]$ ]] || err "Brightness must be 0, 1, 2 or 3"
-            shift 2 ;;
-        --detect)
-            DO_DETECT=true; shift ;;
-        --help|-h)
-            usage; exit 0 ;;
-        --silent)
-            SILENT=true; shift ;;
-        *)
-            err "Unknown argument: '$1'. Use --help." ;;
+        --detect) detect=true; shift ;;
+        --silent) SILENT=true; shift ;;
+        -h | --help) usage; exit 0 ;;
+        *) die "Unknown argument: '$1' (see --help)" ;;
     esac
 done
 
-# =============================================================================
-# Execution
-# =============================================================================
+if command -v asusctl > /dev/null; then
+    backend=asusctl
+else
+    backend=sysfs
+fi
 
-$DO_DETECT && { cmd_detect; exit 0; }
+if $detect; then
+    info "Backend: $backend"
+    [[ $backend == sysfs ]] && info "Files: $(sysfs_path kbd_rgb_mode) $(sysfs_path brightness)"
+    exit 0
+fi
 
-# Numeric mode
-case "$ARG_MODE" in
-    static)  MODE_NUM=0 ;;
-    breathe) MODE_NUM=1 ;;
-    rainbow) MODE_NUM=2 ;;
-    *) err "Unknown mode: '$ARG_MODE'. Use: static, breathe, rainbow" ;;
-esac
+# The effect changes when asked for, or when nothing at all was asked for
+if [[ -n $mode$color$speed || -z $brightness ]]; then
+    mode=${mode:-$DEFAULT_MODE}
+    speed=${speed:-$DEFAULT_SPEED}
+    [[ $mode =~ ^(static|breathe|rainbow)$ ]] || die "Unknown mode: '$mode'"
+    [[ $speed =~ ^(low|medium|high)$ ]] || die "Unknown speed: '$speed'"
+    hex=$(to_hex "${color:-$DEFAULT_COLOR}")
+    info "$backend: $mode, #$hex, $speed speed"
+    "${backend}_effect" "$mode" "$hex" "$speed"
+fi
 
-# Resolve paths
-RGB_PATH=$(find_path "${RGB_PATHS[@]}")        || err "RGB sysfs path not found. Run --detect."
-BRT_PATH=$(find_path "${BRIGHTNESS_PATHS[@]}") || err "Brightness sysfs path not found. Run --detect."
-
-# Exact asus-wmi driver format: "1 <mode> <R> <G> <B> <speed>"
-SYSFS_VALUE="1 ${MODE_NUM} ${ARG_R} ${ARG_G} ${ARG_B} ${ARG_SPEED}"
-
-info "RGB mode  : '$SYSFS_VALUE' → $RGB_PATH"
-sysfs_write "$RGB_PATH" "$SYSFS_VALUE"
-
-info "Brightness: $ARG_BRIGHTNESS → $BRT_PATH"
-sysfs_write "$BRT_PATH" "$ARG_BRIGHTNESS"
-
-info "Done."
+if [[ -n $brightness ]]; then
+    [[ $brightness =~ ^[0-3]$ ]] || die "Brightness must be 0, 1, 2 or 3"
+    info "$backend: brightness $brightness"
+    "${backend}_brightness" "$brightness"
+fi

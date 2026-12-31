@@ -2,24 +2,24 @@
 
 ## No pips during the night
 hour=$(date +%H)
-if [ $hour -lt 8 ]; then
+if [ "$hour" -lt 8 ]; then
 	echo "[info] Pips are disabled in the early hours"
 	exit 0
 fi
 
 ## Millisecond correction
 millis=$(date +%N | cut -c 1-3)
-sleep 0.$((1000 - ${millis#0}))
+sleep "$(printf '0.%03d' $((999 - 10#$millis)))"
 
-if [ $(date +%S) -gt 55 ]; then
+if [ "$(date +%S)" -gt 55 ]; then
 	exit 1
 else
-	while [ $(date +%S) -lt 54 ]; do
+	while [ "$(date +%S)" -lt 54 ]; do
 		sleep 1
 	done
 
-	if [ $(date +%M) -eq 59 ]; then # guard: the PC may be suspended at minute 59 and resumed later
-		play /home/manuel/.sounds/bbc-pip.ogg
+	if [ "$(date +%M)" -eq 59 ]; then # guard: the PC may be suspended at minute 59 and resumed later
+		play "$HOME/.sounds/bbc-pip.ogg"
 	fi
 	exit 0
 fi
