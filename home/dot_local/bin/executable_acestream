@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Play an Ace Stream content id or acestream:// link through outpace.
+# ACESTREAM_PLAYER chooses the player: any command that accepts "-" as input.
+set -euo pipefail
+
+die() {
+    echo "acestream: $*" >&2
+    exit 1
+}
+
+(( $# == 1 )) || die "usage: acestream ID|acestream://ID"
+
+id=${1#acestream://}
+id=${id%/}
+[[ $id =~ ^[[:xdigit:]]{40}$ ]] || die "not a content id (40 hex characters): $id"
+
+read -ra player <<<"${ACESTREAM_PLAYER:-vlc}"
+command -v outpace >/dev/null || die "outpace is missing: run setup outpace"
+command -v "${player[0]}" >/dev/null || die "player not found: ${player[0]}"
+
+echo "Looking for peers, it can take a minute..." >&2
+outpace play "acestream://$id" | "${player[@]}" -

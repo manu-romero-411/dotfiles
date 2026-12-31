@@ -15,3 +15,6 @@ pkg: soundconverter
 
 [spotify] Spotify (use the web version on arm64)
 flatpak[amd64]: com.spotify.Client
+
+[outpace] Outpace, Ace Stream engine (play with: acestream ID)
+cli: github:outpace-stream/outpace-engine

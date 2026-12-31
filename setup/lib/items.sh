@@ -38,7 +38,7 @@ item_lines() {
 # usage: item_entries ITEM
 # What applies to this distribution and architecture, one per line:
 # "package NAMES", "remote PACKAGE SOURCE", "flatpak IDS", "appimage SOURCE",
-# "tarball URL EXECUTABLE" or "userdata PATHS"
+# "tarball URL EXECUTABLE", "cli SOURCE" or "userdata PATHS"
 item_entries() {
     local key value arch
     while read -r key value; do
@@ -52,7 +52,7 @@ item_entries() {
         [[ -z $arch || $arch == "$ARCH" ]] || continue
         case $key in
             pkg | "$PM" | "$DISTRO") echo "package $value" ;;
-            flatpak | appimage | tarball | userdata) echo "$key $value" ;;
+            flatpak | appimage | tarball | cli | userdata) echo "$key $value" ;;
             deb) [[ $PM != apt ]] || echo "remote $value" ;;
             rpm) [[ $PM != dnf ]] || echo "remote $value" ;;
             apt | dnf | debian | ubuntu | fedora) ;; # for another system

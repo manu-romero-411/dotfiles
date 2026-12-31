@@ -76,11 +76,37 @@ opt_entry() {
         -e "s|^Icon=.*|Icon=$icon|" -e '/^TryExec=/d' -e '/^X-AppImage-/d'
 }
 
+# usage: opt_menu NAME TREE TMPDIR
+# Icon next to the app, and the menu entry
+opt_menu() {
+    local name=$1 tree=$2 tmp=$3 key file icon=$1
+    # ours from icons/ if there is one, else what the app ships
+    file=$SETUP_DIR/icons/$name.svg
+    if [[ ! -f $file ]]; then
+        key=$(find "$tree" -maxdepth 2 -name '*.desktop' -exec sed -n 's/^Icon=//p' {} + |
+            sed -n 1p)
+        file=$(opt_icon "$tree" "${key:-$name}" "$name" "*${name##*-}*")
+    fi
+    if [[ -n $file ]]; then
+        icon=$OPT_DIR/$name/$name.${file##*.}
+        as_root install -m 644 "$file" "$icon"
+    fi
+    [[ $file == *.svg ]] || log_warn "$name: no SVG icon, add icons/$name.svg"
+    opt_entry "$name" "$tree" "$icon" >"$tmp/entry"
+    as_root install -m 644 "$tmp/entry" "$LOCAL_DIR/share/applications/$name.desktop"
+    ! command -v update-desktop-database >/dev/null ||
+        as_root update-desktop-database "$LOCAL_DIR/share/applications"
+}
+
 # usage: opt_install NAME appimage SOURCE
 #        opt_install NAME tarball URL EXECUTABLE_INSIDE
+#        opt_install NAME cli URL|github:OWNER/REPO [EXECUTABLE_INSIDE]
+# A cli is a tarball without menu entry or icon; from GitHub, the Linux one of
+# this architecture in the latest release.
 opt_install() {
-    local name=$1 kind=$2 source=$3 exec=${4:-$1.AppImage}
-    local dir=$OPT_DIR/$name url=$3 tmp tree key file icon=$1
+    local name=$1 kind=$2 source=$3 exec=${4:-$1}
+    local dir=$OPT_DIR/$name url=$3 tmp tree
+    [[ $kind != appimage ]] || exec=$name.AppImage
     if opt_installed "$name"; then
         log_ok "$name: already installed"
         return 0
@@ -97,6 +123,9 @@ opt_install() {
     pkg_install ca-certificates curl
     if [[ $kind == appimage ]]; then
         url=$(appimage_url "$source") || die "no AppImage for $ARCH in $source"
+    elif [[ $source == github:* ]]; then
+        url=$(github_asset_url "${source#github:}" "$(uname -m).*linux.*\.tar\.gz") || url=
+        [[ -n $url ]] || die "nothing for this architecture in $source"
     fi
     # not /tmp: it lives in RAM on Debian and these are big
     tmp=$(mktemp -d -p /var/tmp)
@@ -126,24 +155,9 @@ opt_install() {
     fi
     as_root chmod -R u+rwX,go+rX "$dir"
 
-    # ours from icons/ if there is one, else what the app ships
-    file=$SETUP_DIR/icons/$name.svg
-    if [[ ! -f $file ]]; then
-        key=$(find "$tree" -maxdepth 2 -name '*.desktop' -exec sed -n 's/^Icon=//p' {} + |
-            sed -n 1p)
-        file=$(opt_icon "$tree" "${key:-$name}" "$name" "*${name##*-}*")
-    fi
-    if [[ -n $file ]]; then
-        icon=$dir/$name.${file##*.}
-        as_root install -m 644 "$file" "$icon"
-    fi
-    [[ $file == *.svg ]] || log_warn "$name: no SVG icon, add icons/$name.svg"
-    opt_entry "$name" "$tree" "$icon" >"$tmp/entry"
-    as_root install -m 644 "$tmp/entry" "$LOCAL_DIR/share/applications/$name.desktop"
+    [[ $kind == cli ]] || opt_menu "$name" "$tree" "$tmp"
     # last: opt_installed looks for it
     as_root ln -sfn "$dir/$exec" "$LOCAL_DIR/bin/$name"
-    ! command -v update-desktop-database >/dev/null ||
-        as_root update-desktop-database "$LOCAL_DIR/share/applications"
     rm -rf "${tmp:?}"
 
     if [[ $kind == appimage &&

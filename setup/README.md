@@ -46,6 +46,7 @@ For apps without package or flatpak:
 
     appimage: github:OWNER/REPO
     tarball: URL path/to/executable/inside
+    cli: github:OWNER/REPO
     userdata: ~/.config/example
 
 The app and its icon go to `/opt/NAME`, its command to `/usr/local/bin/NAME` and
@@ -54,6 +55,8 @@ removes all of it. Nothing in your home is deleted; `userdata` lists what the
 uninstaller should mention. `/opt/NAME` belongs to root, so setup never upgrades
 it: run the uninstaller and setup again for that. Something already there that
 setup did not create is left alone.
+
+`cli` is for command line tools: a release tarball, without menu entry or icon.
 
 The icon is `icons/NAME.svg` when the repository has one, and the one shipped by
 the app otherwise.

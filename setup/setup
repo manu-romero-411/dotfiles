@@ -124,7 +124,7 @@ install_items() {
                 package) read -ra words <<<"$value" && packages+=("${words[@]}") ;;
                 flatpak) read -ra words <<<"$value" && apps+=("${words[@]}") ;;
                 remote) remotes+=("$value") ;;
-                appimage | tarball) opts+=("$item $kind $value") ;;
+                appimage | tarball | cli) opts+=("$item $kind $value") ;;
             esac
         done < <(item_entries "$item")
     done
