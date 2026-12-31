@@ -5,6 +5,10 @@
 
 DEFINITIONS=("$SETUP_DIR"/components/*.list "$SETUP_DIR/targets.list")
 
+# Filled by the machine file: ONLY[component]="packages" takes just those of the
+# packages of that component
+declare -A ONLY=()
+
 # The targets that are a whole file
 file_targets() {
     local file
@@ -57,6 +61,30 @@ item_lines() {
         inside && !/^[[:space:]]*(#|$)/' "${DEFINITIONS[@]}"
 }
 
+# usage: chosen ITEM KIND PACKAGES
+# "KIND PACKAGES", without those that ONLY[ITEM] leaves out on this machine
+chosen() {
+    local package only=${ONLY[$1]:-}
+    local kept=()
+    only=" ${only//$'\n'/ } "
+    for package in $3; do
+        [[ -z ${ONLY[$1]:-} || $only == *" $package "* ]] && kept+=("$package")
+    done
+    (( ${#kept[@]} == 0 )) || echo "$2 ${kept[*]}"
+}
+
+# usage: check_only FILE
+# A misspelled name in ONLY would silently leave the package out
+check_only() {
+    local item package
+    for item in "${!ONLY[@]}"; do
+        for package in ${ONLY[$item]}; do
+            item_lines "$item" | sed 's/^[^:]*://' | tr -s ' ' '\n' | grep -qxF "$package" ||
+                die "$1: $item has no package $package"
+        done
+    done
+}
+
 # usage: item_entries ITEM
 # What applies to this distribution and architecture, one per line:
 # "package NAMES", "backports NAMES", "remote PACKAGE SOURCE", "flatpak IDS", "appimage SOURCE",
@@ -73,8 +101,8 @@ item_entries() {
         fi
         [[ -z $arch || $arch == "$ARCH" ]] || continue
         case $key in
-            pkg | "$PM" | "$DISTRO") echo "package $value" ;;
-            backports) [[ $DISTRO != debian ]] || echo "backports $value" ;;
+            pkg | "$PM" | "$DISTRO") chosen "$1" package "$value" ;;
+            backports) [[ $DISTRO != debian ]] || chosen "$1" backports "$value" ;;
             flatpak | appimage | tarball | cli | userdata) echo "$key $value" ;;
             deb) [[ $PM != apt ]] || echo "remote $value" ;;
             rpm) [[ $PM != dnf ]] || echo "remote $value" ;;

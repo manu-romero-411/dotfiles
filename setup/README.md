@@ -112,6 +112,16 @@ Caladea):
 On Debian, `setup all` also takes the kernel, its headers, the firmware and
 LibreOffice from backports.
 
+## Fewer packages on a machine
+
+A host file can take just some of the packages of a component, for instance the
+firmware its hardware needs:
+
+    ONLY["debian-firmware"]="firmware-iwlwifi intel-microcode"
+
+The names must be among those of the component. Nothing already installed is
+removed.
+
 ## Third-party repositories
 
 `repos/APP.sources` is a regular deb822 file with a few additions: a `# Key:`

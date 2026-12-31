@@ -48,10 +48,12 @@ load_host() {
     RETROBOX_OPTIONS=(--user)
     # shellcheck disable=SC2034  # read by modules
     KERNEL_PARAMS=() ETHERNET_RELOAD_MODULE=
+    ONLY=()
     local conf="$SETUP_DIR/hosts/$1.conf"
     [[ -f $conf ]] || return 1
     # shellcheck source=/dev/null
     source "$conf"
+    check_only "$conf"
 }
 
 # usage: row NAME
