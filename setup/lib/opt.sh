@@ -7,6 +7,22 @@ LOCAL_DIR=/usr/local
 
 opt_installed() { [[ -x $LOCAL_DIR/bin/$1 && -f $OPT_DIR/$1/uninstall.sh ]]; }
 
+opt_has_uninstaller() { [[ -f $OPT_DIR/$1/uninstall.sh ]]; }
+
+# usage: save_uninstaller NAME <<SCRIPT
+# For modules that install something the package manager does not know about:
+# saves the commands on stdin as /opt/NAME/uninstall.sh
+save_uninstaller() {
+    local name=$1 tmp
+    tmp=$(mktemp)
+    {
+        printf '#!/bin/sh\n# Written by dotfiles setup: removes %s\n' "$name"
+        cat
+    } >"$tmp"
+    as_root install -D -m 755 "$tmp" "$OPT_DIR/$name/uninstall.sh"
+    rm -f "$tmp"
+}
+
 # True when something that setup did not create is in the way
 opt_foreign() {
     local dir=$OPT_DIR/$1 bin=$LOCAL_DIR/bin/$1

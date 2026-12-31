@@ -81,6 +81,12 @@ setup did not create is left alone.
 The icon is `icons/NAME.svg` when the repository has one, and the one shipped by
 the app otherwise.
 
+Whatever else is installed without the package manager leaves an `uninstall.sh`
+in `/opt/NAME` too: `microsoft-core-fonts` (Fedora), `nvidia-tweaks` (run it as
+your user) and `retrobox-setup` (as your user too: Retrobox replaces its own
+folder on every update). If they were installed already, running setup again only
+adds the script.
+
 JetBrains Toolbox is a special case: it installs and updates itself and the IDEs
 in your home, so only its launcher is in `/opt`.
 
@@ -145,3 +151,7 @@ to do) and `module_apply`. A module still needs its section in `components/`. Mo
 with `$DISTRO` and `$ARCH`, and change the system only through the helpers in
 `lib/system.sh`, so `--dry-run` keeps working. Values that differ between
 machines belong in the host file, not in the module.
+
+A module that installs something the package manager does not know about saves
+how to remove it with `save_uninstaller`, and its `module_check` asks for that
+script with `opt_has_uninstaller`.
