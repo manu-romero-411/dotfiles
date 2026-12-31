@@ -3,7 +3,7 @@
 EXEC="$HOME/.local/bin/1g1r-romset-generator"
 
 function help(){
-	echo "uso: $0 <directorio origen roms> <directorio destino romset> <dat de retool>"
+	echo "Usage: $0 <source roms dir> <target romset dir> <retool dat>"
 }
 
 if [ -z "$1" ]; then
@@ -15,15 +15,15 @@ if [ ! -z "$4" ]; then
 	exit 1
 fi
 if [ ! -d "$1" ]; then
-	echo "[ERROR] no existe el directorio origen especificado."
+	echo "[ERROR] the source directory does not exist."
 	exit 1
 fi
 if [ ! -f "$3" ]; then
-	echo "[ERROR] no existe el .dat especificado."
+	echo "[ERROR] the .dat file does not exist."
 	exit 1
 fi
 if ! mkdir -p "$2"; then
-	echo "[ERROR] no se puede crear el directorio destino especificado"
+	echo "[ERROR] cannot create the target directory"
 	exit 1
 fi
 

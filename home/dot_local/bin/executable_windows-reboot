@@ -1,6 +1,6 @@
 #!/bin/bash
 
-if [[ $1 == "-w" ]] || kdialog --title "Ir a Windows" --yesno "¿Reiniciar a Windows ahora?"; then
+if [[ $1 == "-w" ]] || kdialog --title "Go to Windows" --yesno "Reboot into Windows now?"; then
     sudo grub-reboot 0
     qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logoutAndReboot
 fi

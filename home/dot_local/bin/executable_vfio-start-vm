@@ -3,11 +3,11 @@ VM_NAME="$1"
 
 systemctl --user stop app-dev.lizardbyte.app.Sunshine
 
-# Validación rápida
+# Quick check
 if virsh list --state-running --name | grep -qx "$VM_NAME"; then
-    echo "[ERROR] Máquina en ejecución."
+    echo "[ERROR] The VM is already running."
     exit 1
 fi
 
-# Se lanza en segundo plano. Linger se encarga del resto al cerrar la sesión gráfica.
+# Run in the background; linger takes care of it when the session closes.
 nohup /var/penguin/aplicaciones/vfio/vfio-start-vm-run "$VM_NAME" > /dev/null 2>&1 &

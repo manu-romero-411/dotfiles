@@ -1,19 +1,19 @@
 #!/bin/bash
 
-# 1. Iniciar la máquina virtual
-echo "Iniciando win11-nogpu..."
+# 1. Start the virtual machine
+echo "Starting win11-nogpu..."
 virsh start win11-nogpu
 
-# 2. Esperar a que el puerto 3389 (RDP) responda
+# 2. Wait for port 3389 (RDP) to answer
 IP="192.168.121.100"
-PUERTO=3389
+PORT=3389
 
-echo "Esperando a que el puerto $PUERTO en $IP esté disponible..."
-while ! nc -z -w 2 "$IP" "$PUERTO"; do
+echo "Waiting for port $PORT on $IP..."
+while ! nc -z -w 2 "$IP" "$PORT"; do
     sleep 2
 done
 
-echo "¡Puerto abierto! Lanzando Remmina..."
+echo "Port open, launching Remmina..."
 
-# 3. Ejecutar Remmina
+# 3. Run Remmina
 remmina -c /var/penguin/sistemos/winbox.remmina

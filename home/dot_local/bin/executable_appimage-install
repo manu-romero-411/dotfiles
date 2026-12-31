@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# appimage-install FICHERO.AppImage          instala
-# appimage-install --remove [FICHERO|nombre] desinstala
+# appimage-install FILE.AppImage           install
+# appimage-install --remove [FILE|name]    uninstall
 set -euo pipefail
 
 STORE="${APPIMAGE_DIR:-$HOME/.local/lib/appimages}"
@@ -9,7 +9,7 @@ DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 APPS="$DATA/applications"
 ICONS="$DATA/icons/appimage"
 MARK="# appimage-install:"
-TITLE="Instalar AppImage"
+TITLE="Install AppImage"
 
 die()  { zenity --error --no-markup --title="$TITLE" --text="$1" 2>/dev/null || true; echo "$1" >&2; exit 1; }
 info() { zenity --info --no-markup --title="$TITLE" --text="$1" 2>/dev/null || true; }
@@ -18,10 +18,10 @@ refresh() {
     update-desktop-database "$APPS" 2>/dev/null || true
     command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 >/dev/null 2>&1 || true
 }
-# ruta del AppImage al que apunta un wrapper nuestro
+# AppImage path that one of our wrappers points to
 target() { sed -n "s|^$MARK ||p" "$1" 2>/dev/null; }
 
-command -v zenity >/dev/null || { echo "falta zenity" >&2; exit 1; }
+command -v zenity >/dev/null || { echo "zenity is missing" >&2; exit 1; }
 
 remove() {
     local arg="${1:-}" name="" w
@@ -34,52 +34,52 @@ remove() {
         fi
     done
     if [[ -z $name ]]; then
-        [[ -z $arg ]] || die "No está instalado: $arg"
-        (( ${#names[@]} )) || die "No hay AppImages instalados."
-        name=$(zenity --list --title="Desinstalar AppImage" --column=Comando "${names[@]}") || exit 0
+        [[ -z $arg ]] || die "Not installed: $arg"
+        (( ${#names[@]} )) || die "There are no installed AppImages."
+        name=$(zenity --list --title="Uninstall AppImage" --column=Command "${names[@]}") || exit 0
     fi
     local img; img=$(target "$BIN/$name")
-    ask "¿Desinstalar «$name»?" || exit 0
+    ask "Uninstall '$name'?" || exit 0
     rm -f -- "$BIN/$name" "$APPS/appimage-$name.desktop" "$ICONS/$name".{png,svg}
-    if [[ -f $img ]] && ask "¿Borrar también el fichero?
+    if [[ -f $img ]] && ask "Delete the file too?
 $img"; then rm -f -- "$img"; fi
     refresh
-    info "«$name» desinstalado."
+    info "'$name' uninstalled."
 }
 
 if [[ ${1:-} == --remove ]]; then remove "${2:-}"; exit; fi
 
-[[ $# -eq 1 && -f $1 ]] || die "Uso: appimage-install FICHERO.AppImage"
+[[ $# -eq 1 && -f $1 ]] || die "Usage: appimage-install FILE.AppImage"
 src=$(realpath -- "$1")
 
-# nombre propuesto: sin extensión, versión ni arquitectura
+# suggested name: no extension, version or architecture
 def=$(basename -- "$src")
 def=${def%.[Aa]pp[Ii]mage}
 def=$(sed -E 's/[-_. ](v?[0-9]+\.[0-9].*|x86[-_]64.*|amd64.*|aarch64.*|linux.*)$//I; s/ +/-/g' <<<"$def")
-name=$(zenity --entry --title="$TITLE" --text="Nombre del comando:" --entry-text="${def,,}") || exit 0
-[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || die "Nombre no válido: $name"
+name=$(zenity --entry --title="$TITLE" --text="Command name:" --entry-text="${def,,}") || exit 0
+[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]] || die "Invalid name: $name"
 
 wrapper="$BIN/$name"
 if [[ -e $wrapper ]]; then
-    [[ -n $(target "$wrapper") ]] || die "$wrapper existe y no lo creó este instalador."
-    ask "«$name» ya está instalado. ¿Reemplazar?" || exit 0
+    [[ -n $(target "$wrapper") ]] || die "$wrapper exists and this installer did not create it."
+    ask "'$name' is already installed. Replace it?" || exit 0
 elif other=$(command -v -- "$name"); then
-    ask "Ya existe un comando «$name» ($other). ¿Continuar?" || exit 0
+    ask "A '$name' command already exists ($other). Continue?" || exit 0
 fi
 
 mkdir -p "$STORE" "$BIN" "$APPS" "$ICONS"
 dest="$STORE/$(basename -- "$src")"
 if [[ $src != "$dest" ]]; then
-    [[ ! -e $dest ]] || ask "Ya existe $dest. ¿Sobrescribir?" || exit 0
+    [[ ! -e $dest ]] || ask "$dest already exists. Overwrite?" || exit 0
     mv -f -- "$src" "$dest"
 fi
 chmod +x "$dest"
 
-# --- metadatos embebidos (solo AppImage tipo 2) ---
+# --- embedded metadata (type 2 AppImages only) ---
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 root="$tmp/squashfs-root"
 extract() { (cd "$tmp" && timeout 60 "$dest" --appimage-extract "$1" >/dev/null 2>&1) || true; }
-# extrae siguiendo la cadena de enlaces simbólicos (.DirIcon suele serlo)
+# extract following the symlink chain (.DirIcon usually is one)
 resolve() {
     local p=$1 link i
     for i in 1 2 3 4 5; do
@@ -110,7 +110,7 @@ if [[ $(dd if="$dest" bs=1 skip=8 count=3 2>/dev/null | od -An -tx1 | tr -d ' ')
     fi
 fi
 
-# clave de la sección [Desktop Entry] del .desktop embebido
+# key from the [Desktop Entry] section of the embedded .desktop
 get() { [[ -n $desk ]] && awk -v k="$1=" '/^\[/{s=($0=="[Desktop Entry]")} s && index($0,k)==1{print substr($0,length(k)+1); exit}' "$desk" || true; }
 
 iconline=application-x-executable
@@ -136,4 +136,4 @@ label=$(get Name); code=$(get Exec | grep -o '%[fFuU]' | head -1 || true)
     done
 } > "$APPS/appimage-$name.desktop"
 refresh
-info "Instalado. Comando: $name"
+info "Installed. Command: $name"

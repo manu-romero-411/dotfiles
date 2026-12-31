@@ -1,4 +1,4 @@
-# Las rutas son las de DESTINO (relativas a $HOME), no las del repo
+# Paths are target paths (relative to $HOME), not repository paths
 {{ if ne .chezmoi.os "linux" }}
 .bashrc
 .bashrc.d

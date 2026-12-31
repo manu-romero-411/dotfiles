@@ -1,51 +1,51 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Nombre de la VM (primer argumento o pregunta)
+# VM name (first argument or prompt)
 DOMAIN="${1:-}"
 if [[ -z "$DOMAIN" ]]; then
-    echo "VMs disponibles:"
+    echo "Available VMs:"
     virsh list --all --name --state-running | grep -v '^$' | nl -ba
-    read -rp "Nombre de la VM: " DOMAIN
+    read -rp "VM name: " DOMAIN
 fi
 
-# Comprobar que la VM existe
+# Check that the VM exists
 if ! virsh dominfo "$DOMAIN" &>/dev/null; then
-    echo "Error: la VM '$DOMAIN' no existe."
+    echo "Error: VM '$DOMAIN' does not exist."
     exit 1
 fi
 
-# Obtener dispositivos USB ya conectados a la VM
+# Get the USB devices already attached to the VM
 echo ""
-echo "Recopilando dispositivos USB en uso por la VM..."
+echo "Collecting the USB devices used by the VM..."
 ATTACHED_IDS=$(virsh dumpxml "$DOMAIN" 2>/dev/null \
     | grep -E "vendor id|product id" \
     | grep -oP '0x\K[0-9a-fA-F]+' \
     | paste - - \
     | awk '{print tolower($1) ":" tolower($2)}' || true)
 
-# Leer todos los dispositivos USB del sistema
+# Read every USB device in the system
 echo ""
-echo "Dispositivos USB disponibles (no conectados a la VM):"
+echo "Available USB devices (not attached to the VM):"
 echo "───────────────────────────────────────────────────"
 
 declare -a USB_VENDORS USB_PRODUCTS USB_NAMES
 INDEX=0
 
 while IFS= read -r line; do
-    # Línea de bus/device
+    # Bus/device line
     if [[ "$line" =~ ^Bus\ ([0-9]+)\ Device\ ([0-9]+):\ ID\ ([0-9a-fA-F]{4}):([0-9a-fA-F]{4})\ (.*) ]]; then
         VID="${BASH_REMATCH[3]}"
         PID="${BASH_REMATCH[4]}"
         NAME="${BASH_REMATCH[5]}"
         ID="${VID,,}:${PID,,}"
 
-        # Saltar hubs y raíces USB
+        # Skip hubs and USB roots
         if echo "$NAME" | grep -qiE "hub|root|linux foundation"; then
             continue
         fi
 
-        # Saltar los ya conectados a la VM
+        # Skip the ones already attached to the VM
         if echo "$ATTACHED_IDS" | grep -qi "^${ID}$"; then
             continue
         fi
@@ -62,15 +62,15 @@ done < <(lsusb)
 echo "───────────────────────────────────────────────────"
 
 if [[ $INDEX -eq 0 ]]; then
-    echo "No hay dispositivos USB disponibles para conectar."
+    echo "There are no USB devices available to attach."
     exit 0
 fi
 
 echo ""
-read -rp "Elige un número [1-$INDEX]: " CHOICE
+read -rp "Pick a number [1-$INDEX]: " CHOICE
 
 if ! [[ "$CHOICE" =~ ^[0-9]+$ ]] || [[ "$CHOICE" -lt 1 ]] || [[ "$CHOICE" -gt $INDEX ]]; then
-    echo "Selección inválida."
+    echo "Invalid choice."
     exit 1
 fi
 
@@ -79,9 +79,9 @@ PID="${USB_PRODUCTS[$CHOICE]}"
 DEVNAME="${USB_NAMES[$CHOICE]}"
 
 echo ""
-echo "Conectando: $DEVNAME ($VID:$PID) → $DOMAIN"
+echo "Attaching: $DEVNAME ($VID:$PID) → $DOMAIN"
 
-# XML temporal para el attach
+# Temporary XML for the attach
 TMPXML=$(mktemp /tmp/usb-attach-XXXXXX.xml)
 cat > "$TMPXML" << EOF
 <hostdev mode='subsystem' type='usb' managed='yes'>
@@ -95,4 +95,4 @@ EOF
 virsh attach-device "$DOMAIN" "$TMPXML" --current
 rm -f "$TMPXML"
 
-echo "✓ Dispositivo conectado correctamente."
+echo "✓ Device attached."

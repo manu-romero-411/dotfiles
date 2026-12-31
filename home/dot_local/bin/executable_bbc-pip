@@ -1,15 +1,15 @@
 #!/bin/bash
 
-## DESHABILITAR PITIDOS EN LA NOCHE
-hora=$(date +%H)
-if [ $hora -lt 8 ]; then
-	echo "[info] Pitidos deshabilitados en la madrugada"
+## No pips during the night
+hour=$(date +%H)
+if [ $hour -lt 8 ]; then
+	echo "[info] Pips are disabled in the early hours"
 	exit 0
 fi
 
-## CORRECCIÓN DE LOS MILISEGUNDOS
-milisec=$(date +%N | cut -c 1-3)
-sleep 0.$((1000 - ${milisec#0}))
+## Millisecond correction
+millis=$(date +%N | cut -c 1-3)
+sleep 0.$((1000 - ${millis#0}))
 
 if [ $(date +%S) -gt 55 ]; then
 	exit 1
@@ -18,7 +18,7 @@ else
 		sleep 1
 	done
 
-	if [ $(date +%M) -eq 59 ]; then # CORRECCIÓN POR SI PONEMOS EL PC EN STANDBY A Y 59, Y LO REANUDAMOS EN OTRO MINUTO
+	if [ $(date +%M) -eq 59 ]; then # guard: the PC may be suspended at minute 59 and resumed later
 		play /home/manuel/.sounds/bbc-pip.ogg
 	fi
 	exit 0

@@ -9,5 +9,5 @@ _path_add() {
 }
 
 _path_add "$HOME/.local/bin"
-_path_add "$HOME/.local/apps"   # wrappers generados (appimage-install)
+_path_add "$HOME/.local/apps"   # generated wrappers (appimage-install)
 unset -f _path_add

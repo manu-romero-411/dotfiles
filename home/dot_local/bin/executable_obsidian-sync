@@ -2,13 +2,13 @@
 
 set -uo pipefail
 
-MANUBLOGC="/var/penguin/documentos/manuVault"
-if [ ! -d "$MANUBLOGC" ]; then
-	echo "[ERROR] No existe el directorio $MANUBLOGC"
+VAULT="/var/penguin/documentos/manuVault"
+if [ ! -d "$VAULT" ]; then
+	echo "[ERROR] Directory $VAULT does not exist"
 	exit 1
 fi
 
-DISPOSITIVO=ryzencraft
+DEVICE=ryzencraft
 
 function git_add(){
 	git add .obsidian
@@ -16,31 +16,31 @@ function git_add(){
 	git add -A
 }
 
-cd "$MANUBLOGC"
+cd "$VAULT"
 git_add
 
 echo "=== COMMIT ==="
-git commit -m "Commit desde $DISPOSITIVO - $(date)"
+git commit -m "Commit from $DEVICE - $(date)"
 
 echo "=== MERGE ==="
 for i in movil macbook; do
         git fetch origin $i
         find .git/objects -type f -empty -print -delete
-        git merge -m "Clonar cambios de $i en $DISPOSITIVO - $(date)" --no-ff origin/$i
+        git merge -m "Merge changes from $i into $DEVICE - $(date)" --no-ff origin/$i
 	git checkout --theirs *
         find .git/objects -type f -empty -print -delete
 done
 git_add
 git commit -a -m "Merge - $(date)"
 echo "=== PUSH ==="
-git push -u origin $DISPOSITIVO
+git push -u origin $DEVICE
 #if pidof obsidian; then
 #	killall obsidian
 #	xdg-open /usr/share/applications/obsidian.desktop
 #fi
 
 echo ""
-#read -rsn1 -p "$(tput setaf 11)Pulsa cualquier tecla para continuar...";echo
+#read -rsn1 -p "$(tput setaf 11)Press any key to continue...";echo
 echo ""
 
 exit 0

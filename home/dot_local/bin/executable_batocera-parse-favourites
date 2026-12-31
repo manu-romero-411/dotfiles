@@ -1,27 +1,27 @@
 #!/bin/bash
-## PARSEAR ROMS FAVORITAS DEL gamelist.xml DE LA CARPETA DADA
-## FECHA: 18 de enero de 2024
+## Parse the favourite ROMs in the gamelist.xml of the given folder
+## Date: 2024-01-18
 
-function ayuda(){
-	echo "USO: $0 /ruta/a/carpeta/de/roms [--extract-paths|-p] [--extract-names|-n] [--copy-to-dir|-c /ruta/donde/guardar/miniromset]"
-	echo "* No es posible usar -p, -n y -c a la vez. Se recomienda usar -c para empaquetar directamente miniromsets con una selección de juegos sin broza."
+function usage(){
+	echo "Usage: $0 /path/to/roms [--extract-paths|-p] [--extract-names|-n] [--copy-to-dir|-c /path/to/miniromset]"
+	echo "* -p, -n and -c cannot be combined. Use -c to pack a mini romset with only the selected games."
 	exit 1
 }
 
 if [ $# -lt 1 ] || [ $# -gt 3 ]; then
-	echo "[ERROR] Faltan argumentos"
-	ayuda
+	echo "[ERROR] Missing arguments"
+	usage
 	exit 1
 fi
 
 if [[ ! -d "$1" ]]; then
-	echo "[ERROR] Carpeta no encontrada"
-	ayuda
+	echo "[ERROR] Folder not found"
+	usage
 	exit 1
 fi
 
 if [ ! -f "$1/gamelist.xml" ]; then
-	echo "[ERROR] No es un directorio de roms de Batocera válido."
+	echo "[ERROR] Not a valid Batocera roms directory."
 	exit 1
 fi
 
@@ -29,8 +29,8 @@ if [[ "$2" == "--extract-paths" ]] || [[ "$2" == "-p" ]]; then
 	xmllint --xpath '/gameList/game[favorite="true"]/path/text()' "$1/gamelist.xml" | cut -d"/" -f2 | awk '{ print "\""$0"\""}' | sed "s#\&amp;#\&#g" | xargs -I % ls "$1"/%
 elif [[ "$2" == "--copy-to-dir" ]] || [[ "$2" == "-c" ]]; then
 	if [ -z "$3" ]; then
-		echo "[ERROR] Carpeta output no especificada"
-		ayuda
+		echo "[ERROR] Missing output folder"
+		usage
 		exit 1
 	fi
 	if [ ! -d "$3" ]; then
@@ -40,6 +40,6 @@ elif [[ "$2" == "--copy-to-dir" ]] || [[ "$2" == "-c" ]]; then
 elif [[ "$2" == "--extract-names" ]] || [[ "$2" == "-n" ]]; then
 	xmllint --xpath '/gameList/game[favorite="true"]/name/text()' "$1/gamelist.xml" | cut -d"/" -f2 | awk '{ print "\""$0"\""}'
 else
-	ayuda
+	usage
 fi
 exit 0

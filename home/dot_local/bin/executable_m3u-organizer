@@ -2,32 +2,32 @@
 
 set -e
 
-# Comprobar si se ha pasado un argumento
+# Check that there is an argument
 if [ -z "$1" ]; then
-    echo "Uso: $0 lista.m3u [-u]"
+    echo "Usage: $0 list.m3u [-u]"
     exit 1
 fi
 
 M3U_FILE="$1"
 
-# Verificar que el archivo existe
+# Check that the file exists
 if [ ! -f "$M3U_FILE" ] && [ ! -d "$M3U_FILE" ]; then
-    echo "Error: El archivo '$M3U_FILE' no existe."
+    echo "Error: file '$M3U_FILE' does not exist."
     exit 1
 fi
 
 if [ -d "${M3U_FILE}" ] && [ $# -lt 2 ]; then
-	echo "[ERROR] Este m3u ya está carpetizado. ¿Quizás quieras adosar el argumento -u para descarpetizarlo?"
+	echo "[ERROR] This m3u is already in a folder. Add -u to take it out."
 	exit 1
 fi
 
 if [[ $# -gt 2 ]]; then
-	echo "[ERROR] Argumento inválido"
-        echo "Uso: $0 lista.m3u [-u]"
+	echo "[ERROR] Invalid argument"
+        echo "Usage: $0 list.m3u [-u]"
 	exit 1
 fi
 
-# Nombre de la carpeta de destino
+# Target folder name
 DIR_NAME="${M3U_FILE%.*}"
 TARGET_DIR="${DIR_NAME}.m3u"
 
@@ -38,35 +38,35 @@ if [[ "$2" == "-u" ]]; then
 		rm -r "${DIR_NAME}"
 		exit 0
 	else
-		echo "[ERROR] Directorio no existe."
+		echo "[ERROR] Directory does not exist."
 		exit 1
 	fi
 fi
 
-echo "Creando carpeta: $TARGET_DIR"
+echo "Creating folder: $TARGET_DIR"
 mkdir -p "$DIR_NAME"
 
-# Leer el archivo M3U
+# Read the M3U file
 while IFS= read -r line || [ -n "$line" ]; do
-    # Limpiar retornos de carro (dos2unix manual)
+    # Strip carriage returns (manual dos2unix)
     file_raw=$(echo "$line" | tr -d '\r')
 
-    # Saltar líneas vacías
+    # Skip empty lines
     [ -z "$file_raw" ] && continue
 
-    # Saltar comentarios (líneas que empiezan por #)
+    # Skip comments (lines starting with #)
     case "$file_raw" in
         #*) continue ;;
     esac
 
-    # Obtener el nombre base sin extensión
+    # Base name without extension
     filename_no_ext="${file_raw%.*}"
 
     found=false
-    # Usamos un glob expandido. El nullglob evita errores si no hay matches
+    # Expand a glob over every extension
     for match in "$filename_no_ext".*; do
         if [ -f "$match" ]; then
-            # Evitar copiar el propio directorio de destino o el script
+            # Do not move the target directory into itself
             if [ "$match" != "$DIR_NAME" ]; then
                 mv -v "$match" "$DIR_NAME/"
                 found=true
@@ -75,14 +75,14 @@ while IFS= read -r line || [ -n "$line" ]; do
     done
 
     if [ "$found" = false ]; then
-        echo "[WARN] No se encontró nada para '$filename_no_ext'"
+        echo "[WARN] Nothing found for '$filename_no_ext'"
     fi
 
 done < "$M3U_FILE"
 
-# Mover el archivo m3u original a la carpeta al final
-echo "Moviendo $M3U_FILE a la carpeta..."
+# Finally move the m3u file into the folder
+echo "Moving $M3U_FILE into the folder..."
 mv "$M3U_FILE" "$DIR_NAME"
 mv "$DIR_NAME" "$TARGET_DIR"
 
-echo "[INFO] Proceso terminado"
+echo "[INFO] Done"
