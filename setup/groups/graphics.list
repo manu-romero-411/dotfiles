@@ -2,10 +2,10 @@
 pkg: darktable
 
 [gimp] GIMP
-pkg: gimp
+flatpak: org.gimp.GIMP
 
 [inkscape] Inkscape
-pkg: inkscape
+flatpak: org.inkscape.Inkscape
 
 [krita] Krita
 pkg: krita

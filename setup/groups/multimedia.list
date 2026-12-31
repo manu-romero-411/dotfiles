@@ -5,10 +5,10 @@ pkg: vlc
 pkg: audacious audacious-plugins
 
 [audacity] Audacity audio editor
-pkg: audacity
+flatpak: org.audacityteam.Audacity
 
 [kdenlive] Kdenlive video editor
-pkg: kdenlive
+flatpak: org.kde.kdenlive
 
 [soundconverter] Sound Converter
 pkg: soundconverter
