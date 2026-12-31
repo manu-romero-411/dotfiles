@@ -1,0 +1,8 @@
+# Newest stable Wine, from WineHQ. Fedora's own wine is used there instead.
+# Key: https://dl.winehq.org/wine-builds/winehq.key
+Types: deb
+URIs: https://dl.winehq.org/wine-builds/@DISTRO@
+Suites: @CODENAME@
+Components: main
+Architectures: amd64 i386
+Signed-By: /etc/apt/keyrings/winehq.gpg

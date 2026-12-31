@@ -15,3 +15,6 @@ rpm[amd64]: discord https://discord.com/api/download?platform=linux&format=rpm
 
 [telegram] Telegram
 flatpak: org.telegram.desktop
+
+[cloudflare-warp] Cloudflare WARP (register once: warp-cli registration new)
+pkg: cloudflare-warp

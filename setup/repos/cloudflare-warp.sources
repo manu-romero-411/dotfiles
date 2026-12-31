@@ -1,0 +1,6 @@
+# Key: https://pkg.cloudflareclient.com/pubkey.gpg
+Types: deb
+URIs: https://pkg.cloudflareclient.com/
+Suites: @CODENAME@
+Components: main
+Signed-By: /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg

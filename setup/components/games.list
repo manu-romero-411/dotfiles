@@ -17,6 +17,14 @@ rpm: heroic github:Heroic-Games-Launcher/HeroicGamesLauncher
 [retrobox] Retrobox (installer options: RETROBOX_OPTIONS in the machine file)
 # modules/retrobox.sh
 
+# WineHQ's build for Debian 13 has no ntsync: Debian's headers are too old
+[wine] Wine stable
+apt[amd64]: winehq-stable
+fedora: wine
+
+[prismlauncher] Prism Launcher (Minecraft)
+flatpak: org.prismlauncher.PrismLauncher
+
 [gnome-games] GNOME board and puzzle games
 apt: gnome-games
 dnf: aisleriot gnome-chess gnome-mahjongg gnome-mines gnome-sudoku quadrapassel

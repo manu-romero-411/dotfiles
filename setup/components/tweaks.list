@@ -6,3 +6,6 @@
 
 [ethernet-resume] Reload the network driver after suspend
 # modules/ethernet-resume.sh
+
+[ntsync] Load the ntsync module at boot (Proton, Wine)
+# modules/ntsync.sh
