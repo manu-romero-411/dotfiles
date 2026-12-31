@@ -1,14 +1,15 @@
 # dotfiles
 
-Gestionados con [chezmoi](https://www.chezmoi.io/). El origen real está en `home/` (ver `.chezmoiroot`).
+Managed with [chezmoi](https://www.chezmoi.io/). The actual source lives in `home/` (see `.chezmoiroot`).
 
-- `home/`: dotfiles de usuario (bash, zsh, git, ssh, scripts en `~/.local/bin`).
-- Config de KDE Plasma: solo se aplica si `kde = true` en los datos de chezmoi (se pregunta en `chezmoi init`). Las rutas están en `home/.chezmoiignore`.
-- `system/etc/`: ficheros de `/etc` que se copian a mano (samba, sudoers, udev).
+- `home/`: user dotfiles (bash, zsh, git, ssh, scripts in `~/.local/bin`).
+- KDE Plasma settings: only applied if `kde = true` in the chezmoi data (asked by `chezmoi init`). The paths are listed in `home/.chezmoiignore`.
+- `setup/`: system-level installers and tweaks, see [setup/README.md](setup/README.md).
+- `system/etc/`: `/etc` files to copy by hand (samba, sudoers, udev).
 
-## Uso
+## Usage
 
     chezmoi init --apply https://github.com/manu-romero-411/dotfiles.git
-    chezmoi add ~/ruta/al/fichero      # nuevo
-    chezmoi re-add                     # recoger cambios hechos en $HOME
-    chezmoi diff                       # qué cambiaría apply
+    chezmoi add ~/path/to/file         # track a new file
+    chezmoi re-add                     # pick up changes made in $HOME
+    chezmoi diff                       # what apply would change
