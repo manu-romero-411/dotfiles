@@ -1,0 +1,4 @@
+# Machines list these one by one: the host streams, the others play
+
+[moonlight] Moonlight game streaming client
+flatpak: com.moonlight_stream.Moonlight

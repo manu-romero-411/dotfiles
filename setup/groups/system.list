@@ -7,3 +7,9 @@ dnf: xz
 debian: libavcodec-extra gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly
 ubuntu: ubuntu-restricted-extras ubuntu-restricted-addons
 fedora: gstreamer1-plugin-libav gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly
+
+[disk-tools] GNOME Disks, GParted and SMART monitoring
+pkg: gnome-disk-utility gparted smartmontools
+
+[simple-scan] Document scanner
+pkg: simple-scan
