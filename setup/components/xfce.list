@@ -9,3 +9,6 @@ dnf: xkill
 pkg: catfish meld zenity
 apt: ffmpeg
 dnf: ffmpeg-free
+
+[xfce-dock-tools] Plank dock and gedit
+pkg: plank gedit gedit-plugins wmctrl

@@ -1,0 +1,41 @@
+{{ if and (eq .chezmoi.os "linux") (index . "xfce") -}}
+{{- /* Launchers of the dock, left to right: names of .desktop files. Those not
+       installed are skipped, and the script runs again when one appears. */ -}}
+{{- $apps := list "show-desktop" "thunar" "google-chrome" "libreoffice-startcenter" "com.spotify.Client" "vlc" "org.gimp.GIMP" "org.gnome.gedit" "org.gnome.DiskUtility" "xfce4-terminal" -}}
+{{- $dirs := list (joinPath .chezmoi.homeDir ".local/share/applications") "/var/lib/flatpak/exports/share/applications" "/usr/local/share/applications" "/usr/share/applications" -}}
+#!/bin/sh
+# Settings and launchers of Plank. It needs an XFCE session: the desktop is
+# written below, so this runs again once you are in one.
+[ "{{ env "XDG_CURRENT_DESKTOP" }}" = XFCE ] || exit 0
+
+dconf load /net/launchpad/plank/docks/dock1/ <<'SETTINGS'
+[/]
+alignment='center'
+hide-mode='intelligent'
+icon-size=32
+position='bottom'
+theme='matcha-dark'
+zoom-enabled=false
+SETTINGS
+
+launchers="$HOME/.config/plank/dock1/launchers"
+mkdir -p "$launchers"
+rm -f "$launchers"/*.dockitem
+
+add_item() {
+    printf '[PlankDockItemPreferences]\nLauncher=file://%s\n' "$2" >"$launchers/$1.dockitem"
+}
+
+{{ $items := list -}}
+{{ range $app := $apps -}}
+{{   range $dir := $dirs -}}
+{{     $file := printf "%s/%s.desktop" $dir $app -}}
+{{     if stat $file -}}
+add_item {{ $app | squote }} {{ $file | squote }}
+{{       $items = append $items (printf "'%s.dockitem'" $app) -}}
+{{       break -}}
+{{     end -}}
+{{   end -}}
+{{ end }}
+dconf write /net/launchpad/plank/docks/dock1/dock-items "[{{ $items | join ", " }}]"
+{{ end -}}

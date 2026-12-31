@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Show desktop
+Name[es]=Mostrar escritorio
+Exec=wmctrl -k on
+Icon=user-desktop
+Terminal=false
+StartupNotify=false
+OnlyShowIn=XFCE;

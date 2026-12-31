@@ -1,0 +1,26 @@
+{{ if and (eq .chezmoi.os "linux") (index . "xfce") -}}
+#!/bin/sh
+# Preferences of gedit. They need an XFCE session: the desktop is written below,
+# so this runs again once you are in one.
+[ "{{ env "XDG_CURRENT_DESKTOP" }}" = XFCE ] || exit 0
+
+dconf load /org/gnome/gedit/ <<'SETTINGS'
+[preferences/editor]
+auto-indent=true
+background-pattern='grid'
+bracket-matching=true
+display-line-numbers=true
+display-right-margin=true
+highlight-current-line=true
+insert-spaces=false
+scheme='solarized-dark'
+tabs-size=uint32 4
+wrap-last-split-mode='word'
+
+[preferences/ui]
+bottom-panel-visible=true
+
+[plugins]
+active-plugins=['codecomment', 'docinfo', 'filebrowser', 'modelines', 'spell', 'time']
+SETTINGS
+{{ end -}}

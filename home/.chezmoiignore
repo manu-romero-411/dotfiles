@@ -36,7 +36,10 @@
 # --- XFCE (with Thunar or Nemo) ---
 {{ if not (index . "xfce") }}
 .config/Thunar
+.config/autostart/plank.desktop
+.local/share/applications/show-desktop.desktop
 .local/share/nemo
+.local/share/plank
 {{ end }}
 
 # --- Per-machine layers (see .chezmoidata/layers.yaml) ---

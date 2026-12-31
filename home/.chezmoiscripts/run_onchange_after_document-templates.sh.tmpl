@@ -1,0 +1,15 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/bin/sh
+# Copies .document-templates to your templates folder (the "Create document"
+# menu of the file manager). A file that is already there is left alone.
+{{ range glob (joinPath .chezmoi.sourceDir ".document-templates/*") -}}
+# {{ . | base }} {{ include . | sha256sum }}
+{{ end }}
+dir=$(xdg-user-dir TEMPLATES 2>/dev/null) || exit 0
+# xdg-user-dir answers $HOME when there is no templates folder
+[ "$dir" != "$HOME" ] || exit 0
+mkdir -p "$dir"
+for file in "{{ .chezmoi.sourceDir }}/.document-templates/"*; do
+    [ -e "$dir/${file##*/}" ] || cp "$file" "$dir/"
+done
+{{ end -}}
