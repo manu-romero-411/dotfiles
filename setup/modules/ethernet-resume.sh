@@ -10,7 +10,7 @@ modprobe -r ${ETHERNET_RELOAD_MODULE:-} && modprobe ${ETHERNET_RELOAD_MODULE:-}"
 
 module_check() {
     if [[ -z ${ETHERNET_RELOAD_MODULE:-} ]]; then
-        log_warn "ethernet-resume: no ETHERNET_RELOAD_MODULE in the host file, nothing to do"
+        log_debug "ethernet-resume: no ETHERNET_RELOAD_MODULE in the host file, nothing to do"
         return 0
     fi
     [[ -x $file && $(cat "$file" 2>/dev/null) == "$content" ]]

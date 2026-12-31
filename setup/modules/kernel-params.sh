@@ -11,7 +11,7 @@ fedora_cmdlines=(/etc/default/grub /proc/cmdline)
 module_check() {
     local param
     if (( ${#KERNEL_PARAMS[@]} == 0 )); then
-        log_warn "kernel-params: no KERNEL_PARAMS in the host file, nothing to do"
+        log_debug "kernel-params: no KERNEL_PARAMS in the host file, nothing to do"
         return 0
     fi
     if [[ $PM == apt ]]; then

@@ -6,7 +6,7 @@ content="vm.swappiness=${SWAPPINESS:-}"
 
 module_check() {
     if [[ -z ${SWAPPINESS:-} ]]; then
-        log_warn "sysctl: no SWAPPINESS in the host file, nothing to do"
+        log_debug "sysctl: no SWAPPINESS in the host file, nothing to do"
         return 0
     fi
     [[ $(cat "$file" 2>/dev/null) == "$content" ]]
