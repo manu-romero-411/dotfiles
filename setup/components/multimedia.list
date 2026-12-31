@@ -1,7 +1,7 @@
 [vlc] VLC
 pkg: vlc
 
-[audacious] Audacious music player
+[audacious] Audacious music player, default for audio files
 pkg: audacious audacious-plugins
 
 [audacity] Audacity audio editor
