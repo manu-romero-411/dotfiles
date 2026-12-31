@@ -2,7 +2,8 @@
 #
 #   on     files, folders, all, videos or appimages
 #   run    command; %F is the selection (%f a single file), "~/" your home
-#   needs  program without which the entry is hidden (Dolphin and Nemo)
+#   needs  program without which the entry is hidden (Thunar: run
+#          "chezmoi apply" again after installing it)
 #   top    first level of the Dolphin menu instead of its "Actions" submenu
 #
 # To add one: an entry here, plus a one-line file for each file manager

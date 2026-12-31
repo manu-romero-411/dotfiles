@@ -1,4 +1,6 @@
 # Targets deleted from $HOME on "chezmoi apply" (paths relative to $HOME)
+.config/menus/applications-merged/vfio.menu
+.local/share/desktop-directories/vfio.directory
 .local/bin/1g1r-romset-generator-manu
 .local/bin/batocera-parse-favourites
 .local/bin/chdman-tool

@@ -5,7 +5,6 @@ layers:
   # ASUS TUF A15 hardware
   tuf-a15:
     - .config/kbdleds-tuf.conf
-    - .config/menus/applications-merged/vfio.menu
     - .local/bin/display-only-hdmi
     - .local/bin/display-restore-layout
     - .local/bin/kbdleds-tuf
@@ -18,7 +17,20 @@ layers:
     - .local/bin/bbc-pip
     - .local/bin/obsidian-sync
     - .sounds/bbc-pip.ogg
+  # Development and desk work: not for small or single-purpose machines
+  workstation:
+    - .bashrc.d/02_java
+    - .bashrc.d/04_flutter
+    - .bashrc.d/05_docker
+    - .bashrc.d/06_libvirt
+    - .bashrc.d/10_android-sdk
+    - .bashrc.d/21_jetbrains-toolbox
+    - .local/bin/acestream
+    - .local/bin/create-virtual-mic
+    - .local/bin/display-external
 
 # hostname: layers to enable
 hostLayers:
-  ryzencraft: [tuf-a15, personal]
+  ryzencraft: [tuf-a15, personal, workstation]
+  pcgrande: [workstation]
+  pcgrande-old: [workstation]

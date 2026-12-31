@@ -4,6 +4,8 @@
 {{- $media := list "audio-files" "image-files" "other-files" "text-files" "video-files" }}
 {{- $types := dict "files" $media "folders" (list "directories") "all" (append $media "directories") "videos" (list "video-files") "appimages" (list "other-files") }}
 {{- range $id, $a := .fileActions }}
+{{- /* Thunar cannot hide entries by itself: leave out those of missing programs */ -}}
+{{- if lookPath (index $a "needs" | default "sh") }}
 <action>
     <icon>{{ $a.icon }}</icon>
     <name>{{ $a.name }}</name>
@@ -16,5 +18,6 @@
     <{{ . }}/>
 {{- end }}
 </action>
+{{- end }}
 {{- end }}
 </actions>
