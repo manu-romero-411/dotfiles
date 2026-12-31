@@ -45,8 +45,9 @@ The `base` group is checked before installing anything:
 
 - Debian: `main contrib non-free non-free-firmware`, updates, security and
   backports in `debian.sources`; other entries for the same repositories are
-  disabled, keeping a `.bak` copy. `DEBIAN_MIRROR` and `DEBIAN_SECURITY_MIRROR`
-  in the host file change the mirrors.
+  disabled, keeping a `.bak` copy. The mirror is `ftp.cica.es` (security comes
+  from `security.debian.org`); `DEBIAN_MIRROR` and `DEBIAN_SECURITY_MIRROR` in
+  the host file change them.
 - Ubuntu: `universe multiverse restricted` and backports.
 - Fedora: RPM Fusion.
 - i386 on Debian, Ubuntu and Mint when the machine is amd64.

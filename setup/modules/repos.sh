@@ -4,11 +4,14 @@
 # Ubuntu and Mint: universe, multiverse, restricted and backports, plus i386.
 # Fedora: RPM Fusion.
 
-debian_mirror=${DEBIAN_MIRROR:-http://deb.debian.org/debian}
+debian_mirror=${DEBIAN_MIRROR:-http://ftp.cica.es/debian}
 debian_security=${DEBIAN_SECURITY_MIRROR:-http://security.debian.org/debian-security}
 debian_file=$APT_DIR/sources.list.d/debian.sources
-# an entry of the distribution itself, as opposed to a third-party one
-debian_entry='^[[:space:]]*(deb(-src)?|URIs:)[[:space:]].*(//([a-z0-9-]+\.)*debian\.org|cdrom:)'
+# an entry of the distribution itself (debian.org, install media or the mirror
+# in use), as opposed to a third-party one
+mirror_path=${debian_mirror#*://}
+mirror_path=${mirror_path%/}
+debian_entry="^[[:space:]]*(deb(-src)?|URIs:)[[:space:]].*(//([a-z0-9-]+\.)*debian\.org|cdrom:|//${mirror_path//./\\.}(-security)?/?([[:space:]]|\$))"
 
 debian_sources() {
     local signed=/usr/share/keyrings/debian-archive-keyring.gpg
