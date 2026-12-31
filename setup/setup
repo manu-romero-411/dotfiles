@@ -11,34 +11,54 @@ source "$SETUP_DIR/lib/system.sh"
 
 usage() {
     cat <<USAGE
-Usage: setup [--dry-run] [--host NAME] [name...]
+Usage: setup [--dry-run] [--host NAME] all|name...
 
-Without names, installs the host lists and applies the host modules.
-With names, installs or applies only those lists and modules.
+  all          install the lists and apply the modules of the host
+  name...      only those lists and modules
 
   --dry-run    show what would be done, change nothing
   --host NAME  use hosts/NAME.conf (default: this hostname)
   -h, --help   show this help
 
 LOG_LEVEL can be debug, info (default), warn or error.
+
+Lists:   $(names lists apt)
+Modules: $(names modules sh)
 USAGE
+}
+
+# usage: names DIRECTORY EXTENSION
+names() {
+    local file
+    for file in "$SETUP_DIR/$1"/*."$2"; do
+        basename "$file" ".$2"
+    done | paste -sd' '
 }
 
 # usage: install_lists NAME...
 install_lists() {
-    local name file repo package
-    local packages=()
+    local name file repo package url i
+    local packages=() debs=() urls=()
     for name in "$@"; do
         file="$SETUP_DIR/lists/$name.apt"
         [[ -f $file ]] || die "unknown list: $name"
         repo="$SETUP_DIR/repos/$name.sources"
         [[ ! -f $repo ]] || add_repo "$repo"
-        # one package per line, '#' starts a comment
-        while read -r package; do
-            packages+=("$package")
+        # "package" or "package URL_of_its_deb" per line, '#' starts a comment
+        while read -r package url; do
+            if [[ -n $url ]]; then
+                debs+=("$package")
+                urls+=("$url")
+            else
+                packages+=("$package")
+            fi
         done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$file")
     done
     (( ${#packages[@]} == 0 )) || apt_install "${packages[@]}"
+    # after the rest, which may be their dependencies
+    for i in "${!debs[@]}"; do
+        deb_install "${debs[i]}" "${urls[i]}"
+    done
 }
 
 apply_module() (
@@ -96,6 +116,11 @@ main() {
         shift
     done
 
+    if (( ${#requested[@]} == 0 )); then
+        usage
+        return 0
+    fi
+
     (( EUID != 0 )) || die "run as your user: sudo is used only where needed"
 
     local conf="$SETUP_DIR/hosts/$host.conf"
@@ -105,7 +130,7 @@ main() {
     # shellcheck source=/dev/null
     source "$conf"
 
-    if (( ${#requested[@]} )); then
+    if [[ ${requested[*]} != all ]]; then
         for name in "${requested[@]}"; do
             apply_name "$name"
         done

@@ -54,8 +54,28 @@ apt_install() {
         missing=("${available[@]}")
     fi
     log_info "installing: ${missing[*]}"
-    # --no-remove: stop instead of uninstalling something to make room
-    as_root apt-get install -y --no-remove "${missing[@]}"
+    # no -y: apt asks before installing dependencies or removing anything
+    as_root apt-get install "${missing[@]}"
+}
+
+# usage: deb_install PACKAGE URL
+# For vendors that publish a .deb and no repository
+deb_install() {
+    local package=$1 url=$2 dir
+    if pkg_installed "$package"; then
+        log_ok "$package: already installed"
+        return 0
+    fi
+    if (( DRY_RUN )); then
+        log_info "[dry-run] download $url and install $package"
+        return 0
+    fi
+    apt_install ca-certificates curl
+    dir=$(mktemp -d)
+    chmod 755 "$dir" # apt reads the file as its own user
+    curl -fsSL "$url" -o "$dir/$package.deb" || die "cannot download $url"
+    as_root apt-get install "$dir/$package.deb"
+    rm -rf "$dir"
 }
 
 # usage: repo_configured NAME URI_WITHOUT_SCHEME

@@ -2,9 +2,10 @@
 
 System-level installers and tweaks. `$HOME` stays with chezmoi.
 
-    ./setup/setup --dry-run      # show what would change
-    ./setup/setup                # apply this host's lists and modules
-    ./setup/setup vscode sysctl  # only these lists and modules
+    ./setup/setup                 # help, with the available names
+    ./setup/setup --dry-run all   # show what would change
+    ./setup/setup all             # apply this host's lists and modules
+    ./setup/setup vscode sysctl   # only these lists and modules
 
 Run it as your user; it calls `sudo` when needed. Debian only for now.
 `LOG_LEVEL` can be `debug`, `info`, `warn` or `error`.
@@ -12,7 +13,8 @@ Run it as your user; it calls `sudo` when needed. Debian only for now.
 ## Layout
 
 - `hosts/NAME.conf`: lists, modules and values for one machine.
-- `lists/NAME.apt`: one package per line, `#` for comments.
+- `lists/NAME.apt`: one package per line, `#` for comments. A package that only
+  exists as a downloadable `.deb` is written as `package URL`.
 - `repos/NAME.sources`: third-party apt repository that the list `NAME` needs.
 - `modules/NAME.sh`: one thing that needs more than `apt install`.
 - `lib/`: logging and every operation that changes the system.
@@ -25,8 +27,8 @@ line with the URL of the signing key, saved to the `Signed-By` path, and
 pinning. A repository that is already configured on the machine, under any file
 name, is left alone.
 
-Packages are installed with `--no-remove`: if apt would have to uninstall
-something, it stops and says what.
+apt runs without `-y`: it asks before installing dependencies or removing
+anything.
 
 ## Writing a module
 

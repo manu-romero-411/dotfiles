@@ -1,0 +1,2 @@
+# The .deb is a small launcher: Discord then updates itself in $HOME
+discord https://discord.com/api/download?platform=linux&format=deb
