@@ -15,6 +15,9 @@ tarball[amd64]: https://data.services.jetbrains.com/products/download?code=TBA&p
 tarball[arm64]: https://data.services.jetbrains.com/products/download?code=TBA&platform=linuxARM64 bin/jetbrains-toolbox
 userdata: ~/.local/share/JetBrains ~/.local/share/applications/jetbrains-toolbox.desktop ~/.config/autostart/jetbrains-toolbox.desktop
 
+[meld] Meld, to compare files and folders
+pkg: meld
+
 [shellcheck] Linter for shell scripts
 apt: shellcheck
 dnf: ShellCheck

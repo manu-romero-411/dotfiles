@@ -6,6 +6,8 @@ Managed with [chezmoi](https://www.chezmoi.io/). The actual source lives in `hom
 - Per-machine files: `home/.chezmoidata/layers.yaml` groups targets in layers and says which hosts get each one. What is in no layer goes everywhere.
 - Script settings: `~/.config/<script>.conf`.
 - KDE Plasma settings: only applied if `kde = true` in the chezmoi data (asked by `chezmoi init`). The paths are listed in `home/.chezmoiignore`.
+- XFCE settings: only applied if `xfce = true`. Shortcuts are in `home/.chezmoidata/xfce-shortcuts.yaml`; `./setup/setup xfce` installs what they use.
+- File manager context menus (Dolphin, Thunar, Nemo): `home/.chezmoidata/file-actions.yaml`.
 - `setup/`: system-level installers and tweaks, see [setup/README.md](setup/README.md).
 - `system/etc/`: `/etc` files to copy by hand (samba, sudoers, udev).
 

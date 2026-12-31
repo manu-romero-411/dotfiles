@@ -1,0 +1,17 @@
+{{- $types := dict "files" "all/allfiles" "folders" "inode/directory" "all" "all/all" "videos" "video/*" -}}
+[Desktop Entry]
+Type=Service
+MimeType={{ index $types .action.on }};
+Actions=run;
+{{- if index .action "top" }}
+X-KDE-Priority=TopLevel
+{{- end }}
+{{- with index .action "needs" }}
+TryExec={{ . }}
+{{- end }}
+
+[Desktop Action run]
+Name={{ .action.name }}
+Name[es]={{ .action.es }}
+Icon={{ .action.icon }}
+Exec={{ .action.run | replace "~/" (print .home "/") }}

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# selection-to-folder PATH...   ask for a name and move them into a new folder
+set -euo pipefail
+
+(( $# )) || exit 0
+title="New folder with the selection"
+if command -v zenity >/dev/null; then
+    name=$(zenity --entry --title="$title" --text="Name of the new folder:") || exit 0
+else
+    name=$(kdialog --title "$title" --inputbox "Name of the new folder:") || exit 0
+fi
+[[ -n $name ]] || exit 0
+
+folder=$(dirname -- "$1")/$name
+if ! mkdir -- "$folder"; then
+    notify-send "$title" "Could not create $folder" || true
+    exit 1
+fi
+mv -n -t "$folder" -- "$@"

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# lowercase-rename PATH...   "My Photo (1).JPG" becomes "my-photo-1-.jpg"
+set -euo pipefail
+
+for path in "$@"; do
+    name=$(basename -- "$path")
+    new=${name,,}
+    new=${new//[^[:alnum:]._-]/-}
+    while [[ $new == *--* ]]; do new=${new//--/-}; done
+    [[ $new == "$name" ]] || mv -n -- "$path" "$(dirname -- "$path")/$new"
+done

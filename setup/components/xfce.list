@@ -1,0 +1,11 @@
+# What the XFCE settings of the dotfiles use
+
+[xfce-shortcut-tools] Programs behind the XFCE shortcuts
+pkg: xfce4-screenshooter xfce4-taskmanager xfce4-whiskermenu-plugin
+apt: x11-utils
+dnf: xkill
+
+[xfce-action-tools] Programs behind the Thunar and Nemo context menu
+pkg: catfish meld zenity
+apt: ffmpeg
+dnf: ffmpeg-free

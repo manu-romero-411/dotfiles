@@ -1,0 +1,13 @@
+{{- $match := dict "files" "Extensions=nodirs;" "folders" "Extensions=dir;" "all" "Extensions=any;" "videos" "Mimetypes=video/*;" "appimages" "Extensions=AppImage;" -}}
+[Nemo Action]
+Name={{ .action.name }}
+Name[es]={{ .action.es }}
+Icon-Name={{ .action.icon }}
+# Nemo gives paths with %F only: %f is a bare file name
+Exec={{ .action.run | replace "~/" (print .home "/") | replace "%f" "%F" }}
+Quote=double
+Selection={{ if eq .action.on "appimages" }}s{{ else }}notnone{{ end }}
+{{ index $match .action.on }}
+{{- with index .action "needs" }}
+Dependencies={{ . }};
+{{- end }}

@@ -33,6 +33,12 @@
 .local/bin/display-restore-layout
 {{ end }}
 
+# --- XFCE (with Thunar or Nemo) ---
+{{ if not (index . "xfce") }}
+.config/Thunar
+.local/share/nemo
+{{ end }}
+
 # --- Per-machine layers (see .chezmoidata/layers.yaml) ---
 {{- $enabled := index .hostLayers .chezmoi.hostname | default list }}
 {{- range $layer, $targets := .layers }}

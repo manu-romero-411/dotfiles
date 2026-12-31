@@ -1,0 +1,91 @@
+# Context menu entries of the file managers: Dolphin, Thunar and Nemo.
+#
+#   on     files, folders, all, videos or appimages
+#   run    command; %F is the selection (%f a single file), "~/" your home
+#   needs  program without which the entry is hidden (Dolphin and Nemo)
+#   top    first level of the Dolphin menu instead of its "Actions" submenu
+#
+# To add one: an entry here, plus a one-line file for each file manager
+# (.local/share/kio/servicemenus and .local/share/nemo/actions). Thunar takes
+# every entry from here.
+fileActions:
+  vscode:
+    name: Open in Visual Studio Code
+    es: Abrir en Visual Studio Code
+    icon: vscode
+    on: all
+    run: code %F
+    needs: code
+    top: true
+  vlc:
+    name: Open all media files in VLC
+    es: Abrir en VLC
+    icon: vlc
+    on: folders
+    run: vlc %F
+    needs: vlc
+    top: true
+  telegram:
+    name: Send with Telegram Desktop
+    es: Enviar con Telegram Desktop
+    icon: org.telegram.desktop
+    on: files
+    run: flatpak run --file-forwarding org.telegram.desktop -sendpath @@ %F @@
+    needs: /var/lib/flatpak/exports/bin/org.telegram.desktop
+    top: true
+  compare:
+    name: Compare with Meld
+    es: Comparar con Meld
+    icon: org.gnome.Meld
+    on: all
+    run: meld %F
+    needs: meld
+  folder-from-selection:
+    name: New folder with the selection
+    es: Nueva carpeta con la selección
+    icon: folder-new
+    on: all
+    run: ~/.local/bin/selection-to-folder %F
+  flatten:
+    name: Move the files out of the subfolders
+    es: Sacar los archivos de las subcarpetas
+    icon: document-open-folder
+    on: folders
+    run: ~/.local/bin/flatten-folder %F
+  lowercase:
+    name: Rename to lowercase with hyphens
+    es: Renombrar en minúsculas y con guiones
+    icon: edit-rename
+    on: all
+    run: ~/.local/bin/lowercase-rename %F
+  video-to-gif:
+    name: Convert to GIF
+    es: Convertir a GIF
+    icon: image-gif
+    on: videos
+    run: ~/.local/bin/video-to-gif %F
+    needs: ffmpeg
+  appimage-install:
+    name: Install AppImage
+    es: Instalar AppImage
+    icon: system-software-install
+    on: appimages
+    run: ~/.local/bin/appimage-install %f
+  appimage-remove:
+    name: Uninstall AppImage
+    es: Desinstalar AppImage
+    icon: edit-delete
+    on: appimages
+    run: ~/.local/bin/appimage-install --remove %f
+  terminal-here:
+    name: Open a terminal here
+    es: Abrir un terminal aquí
+    icon: utilities-terminal
+    on: folders
+    run: exo-open --working-directory %f --launch TerminalEmulator
+  search-here:
+    name: Search in this folder
+    es: Buscar en esta carpeta
+    icon: org.xfce.catfish
+    on: folders
+    run: catfish --path=%f

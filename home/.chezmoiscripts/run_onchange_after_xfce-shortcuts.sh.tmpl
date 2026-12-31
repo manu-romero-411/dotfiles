@@ -1,0 +1,16 @@
+{{ if and (eq .chezmoi.os "linux") (index . "xfce") -}}
+#!/bin/sh
+# Sets the shortcuts of .chezmoidata/xfce-shortcuts.yaml. It needs an XFCE
+# session: the desktop is written below, so this runs again once you are in one.
+[ "{{ env "XDG_CURRENT_DESKTOP" }}" = XFCE ] || exit 0
+
+set_key() {
+    xfconf-query -c xfce4-keyboard-shortcuts -p "$1" -n -t string -s "$2"
+}
+
+{{ range $group, $keys := .xfceShortcuts -}}
+{{ range $key, $action := $keys -}}
+set_key {{ printf "/%s/custom/%s" $group $key | squote }} {{ $action | squote }}
+{{ end -}}
+{{ end -}}
+{{ end -}}

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# flatten-folder FOLDER...   move the files of its subfolders up to FOLDER and
+# remove the subfolders left empty. A file whose name is taken stays where it is.
+set -euo pipefail
+
+for folder in "$@"; do
+    [[ -d $folder ]] || continue
+    # newer versions of mv fail when -n skips a file
+    find "$folder" -mindepth 2 -type f -exec mv -n -t "$folder" -- {} + || true
+    find "$folder" -mindepth 1 -type d -empty -delete
+done

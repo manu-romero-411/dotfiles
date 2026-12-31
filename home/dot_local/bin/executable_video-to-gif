@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# video-to-gif VIDEO...   make a GIF next to each video. GIF_FPS and GIF_WIDTH
+# (maximum) can be set in ~/.config/video-to-gif.conf
+set -euo pipefail
+
+GIF_FPS=15
+GIF_WIDTH=640
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/video-to-gif.conf"
+# shellcheck source=/dev/null
+[[ ! -f $conf ]] || source "$conf"
+
+filter="fps=$GIF_FPS,scale='min($GIF_WIDTH,iw)':-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse"
+for video in "$@"; do
+    gif=${video%.*}.gif
+    if [[ -e $gif ]]; then
+        notify-send "Convert to GIF" "Already exists: $gif" || true
+    elif ffmpeg -nostdin -loglevel error -i "$video" -vf "$filter" "$gif"; then
+        notify-send "Convert to GIF" "Done: $gif" || true
+    else
+        rm -f -- "$gif"
+        notify-send "Convert to GIF" "Failed: $video" || true
+    fi
+done

@@ -1,0 +1,31 @@
+# XFCE keyboard shortcuts, applied by .chezmoiscripts/run_onchange_after_xfce-shortcuts.sh
+# Group "commands" runs a program, group "xfwm4" is a window manager action.
+# Lock and log out use the same keys as KDE Plasma.
+xfceShortcuts:
+  commands:
+    "<Super>e": thunar
+    "<Super>t": exo-open --launch TerminalEmulator
+    "<Primary><Alt>t": exo-open --launch TerminalEmulator
+    "<Super>a": xfce4-popup-whiskermenu
+    "<Primary>Escape": xfce4-popup-whiskermenu
+    "<Super>r": xfrun4
+    "<Super>F2": xfce4-appfinder
+    "<Super>p": xfce4-display-settings --minimal
+    "<Super>m": xfce4-mouse-settings
+    "<Super>k": xfce4-keyboard-settings
+    "<Super>l": xflock4
+    "<Primary><Alt>Delete": xfce4-session-logout
+    "<Primary><Shift><Alt>r": xfce4-session-logout --reboot --fast
+    "<Primary><Shift><Alt>Delete": xfce4-session-logout --halt --fast
+    "<Primary><Shift>Escape": xfce4-taskmanager
+    "<Super>Escape": xkill
+    "<Primary><Alt>Escape": xkill
+    "Print": xfce4-screenshooter --fullscreen --clipboard
+    "<Shift><Super>s": xfce4-screenshooter --region --clipboard
+  xfwm4:
+    "<Super>d": show_desktop_key
+    "<Super>Up": tile_up_key
+    "<Super>Down": tile_down_key
+    "<Super>Left": tile_left_key
+    "<Super>Right": tile_right_key
+    "<Super>Tab": switch_window_key
