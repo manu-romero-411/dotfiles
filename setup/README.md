@@ -96,6 +96,16 @@ Every flatpak installed by setup gets access to the paths in the
 default), as a user override. Running setup again adds new paths, but removing
 one does not revoke it: use `flatpak override --user --reset APP` for that.
 
+## Machine values
+
+Set in the host file; a module with no value does nothing.
+
+| Variable | Used by | Meaning |
+| --- | --- | --- |
+| `SWAPPINESS` | `sysctl` | `vm.swappiness` |
+| `KERNEL_PARAMS` | `kernel-params` | extra kernel command line parameters |
+| `ETHERNET_RELOAD_MODULE` | `ethernet-resume` | network driver reloaded after suspend |
+
 ## Writing a module
 
 Name it after the app and define `module_check` (succeeds when there is nothing

@@ -1,2 +1,8 @@
 [sysctl] Kernel parameters from the machine file
 # modules/sysctl.sh
+
+[kernel-params] Kernel command line parameters from the machine file
+# modules/kernel-params.sh
+
+[ethernet-resume] Reload the network driver after suspend
+# modules/ethernet-resume.sh
