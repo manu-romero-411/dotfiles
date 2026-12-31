@@ -161,7 +161,7 @@ github_asset_url() {
 # usage: remote_install PACKAGE URL|github:OWNER/REPO
 # For vendors that publish a .deb or .rpm and no repository
 remote_install() {
-    local package=$1 source=$2 url=$2 format suffix dir
+    local package=$1 source=$2 url=$2 format suffix dir status=0
     if pkg_installed "$package"; then
         log_ok "$package: already installed"
         return 0
@@ -179,14 +179,20 @@ remote_install() {
         url=$(github_asset_url "${source#github:}" "$suffix") || die "cannot query $source"
         [[ -n $url ]] || die "nothing for this architecture in $source"
     fi
-    dir=$(mktemp -d)
+    # not /tmp: it lives in RAM on Debian and these are big
+    dir=$(mktemp -d -p /var/tmp)
     chmod 755 "$dir" # apt reads the file as its own user
-    curl -fsSL "$url" -o "$dir/$package.$format" || die "cannot download $url"
+    if ! curl -fsSL "$url" -o "$dir/$package.$format"; then
+        rm -rf "$dir"
+        die "cannot download $url"
+    fi
     case $PM in
-        apt) as_root apt-get install "$dir/$package.$format" ;;
-        dnf) as_root dnf install "$dir/$package.$format" ;;
+        apt) as_root apt-get install "$dir/$package.$format" || status=$? ;;
+        dnf) as_root dnf install "$dir/$package.$format" || status=$? ;;
     esac
+    # also when the install failed, so the download does not stay behind
     rm -rf "$dir"
+    return "$status"
 }
 
 # usage: flatpak_install APP...
