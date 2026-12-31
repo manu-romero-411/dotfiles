@@ -82,7 +82,7 @@ The icon is `icons/NAME.svg` when the repository has one, and the one shipped by
 the app otherwise.
 
 Whatever else is installed without the package manager leaves an `uninstall.sh`
-in `/opt/NAME` too: `microsoft-core-fonts` (Fedora), `nvidia-tweaks` (run it as
+in `/opt/NAME` too: `asusctl`, `microsoft-core-fonts` (Fedora), `nvidia-tweaks` (run it as
 your user) and `retrobox-setup` (as your user too: Retrobox replaces its own
 folder on every update). If they were installed already, running setup again only
 adds the script.

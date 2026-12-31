@@ -1,0 +1,7 @@
+# ASUS laptops
+
+# What it takes to build it: Debian's own rustc is too old for asusctl
+[asusctl] asusctl and ROG Control Center, built from source (Debian)
+debian: build-essential cmake gettext git pkg-config libclang-dev libfontconfig-dev
+debian: libsdl2-dev libudev-dev libusb-1.0-0-dev libxkbcommon-dev
+backports: rustc cargo
