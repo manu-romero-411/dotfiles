@@ -6,7 +6,7 @@ System-level installers and tweaks. `$HOME` stays with chezmoi.
     ./setup/setup list            # targets and machines
     ./setup/setup list games      # one target (or one component, or one machine)
     ./setup/setup --dry-run all   # show what would change
-    ./setup/setup all             # everything for this machine
+    ./setup/setup all             # everything for this machine and distribution
     ./setup/setup vscode office   # only these targets or components
 
 Run it as your user; it calls `sudo` when needed. It works on Debian stable,
@@ -50,7 +50,8 @@ Add a section to a file in `components/`:
     fedora: fedora-only-package
     flatpak[amd64]: org.example.App
 
-Keys: `pkg`, `apt`, `dnf`, `debian`, `ubuntu`, `fedora`, `flatpak`, and `deb` or
+Keys: `pkg`, `apt`, `dnf`, `debian`, `ubuntu`, `fedora`, `backports` (apt
+packages taken from the backports suite), `flatpak`, and `deb` or
 `rpm` for a downloadable package, written as `package URL` or
 `package github:OWNER/REPO` (latest release). `appimage` and `tarball` are for
 apps in `/opt` (see below). `[amd64]` or `[arm64]` restricts a line to that
@@ -83,19 +84,27 @@ the app otherwise.
 JetBrains Toolbox is a special case: it installs and updates itself and the IDEs
 in your home, so only its launcher is in `/opt`.
 
-## Base
+## Distributions
 
-The `base` target is checked before anything else runs:
+`components/debian.list`, `ubuntu.list` and `fedora.list` hold what only one
+distribution needs. Each file is a target, its components are skipped on the
+other distributions, and `setup all` includes the matching one.
 
-- Debian: `main contrib non-free non-free-firmware`, updates, security and
-  backports in `debian.sources`; other entries for the same repositories are
+Before anything else, on every run, setup checks the repositories of the
+distribution and then the `base` target (Microsoft core fonts, Carlito and
+Caladea):
+
+- `debian-repos`: `main contrib non-free non-free-firmware`, updates, security
+  and backports in `debian.sources`; other entries for the same repositories are
   disabled, keeping a `.bak` copy. The mirror is `ftp.cica.es` (security comes
   from `security.debian.org`); `DEBIAN_MIRROR` and `DEBIAN_SECURITY_MIRROR` in
   the host file change them.
-- Ubuntu: `universe multiverse restricted` and backports.
-- Fedora: RPM Fusion.
+- `ubuntu-repos`: `universe multiverse restricted` and backports.
+- `fedora-repos`: RPM Fusion.
 - i386 on Debian, Ubuntu and Mint when the machine is amd64.
-- Microsoft core fonts, Carlito and Caladea.
+
+On Debian, `setup all` also takes the kernel, its headers and the firmware from
+backports.
 
 ## Third-party repositories
 

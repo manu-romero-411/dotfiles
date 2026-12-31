@@ -1,0 +1,16 @@
+# What only Debian needs. Components in debian.list, ubuntu.list and fedora.list
+# apply on that distribution alone, and "setup all" includes the one that fits.
+
+[debian-repos] Debian stable with every component and backports, plus i386
+# modules/debian-repos.sh
+
+[debian-kernel] Kernel and headers from backports
+backports[amd64]: linux-image-amd64 linux-headers-amd64
+backports[arm64]: linux-image-arm64 linux-headers-arm64
+
+[debian-firmware] Free and non-free firmware from backports
+backports: firmware-linux-free firmware-linux-nonfree firmware-misc-nonfree
+backports: firmware-amd-graphics firmware-intel-graphics firmware-intel-misc
+backports: firmware-intel-sound firmware-sof-signed
+backports: firmware-realtek firmware-iwlwifi firmware-atheros firmware-mediatek firmware-brcm80211
+backports[amd64]: amd64-microcode intel-microcode

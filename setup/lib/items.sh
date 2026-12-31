@@ -59,7 +59,7 @@ item_lines() {
 
 # usage: item_entries ITEM
 # What applies to this distribution and architecture, one per line:
-# "package NAMES", "remote PACKAGE SOURCE", "flatpak IDS", "appimage SOURCE",
+# "package NAMES", "backports NAMES", "remote PACKAGE SOURCE", "flatpak IDS", "appimage SOURCE",
 # "tarball URL EXECUTABLE", "cli SOURCE" or "userdata PATHS"
 item_entries() {
     local key value arch
@@ -74,6 +74,7 @@ item_entries() {
         [[ -z $arch || $arch == "$ARCH" ]] || continue
         case $key in
             pkg | "$PM" | "$DISTRO") echo "package $value" ;;
+            backports) [[ $PM != apt ]] || echo "backports $value" ;;
             flatpak | appimage | tarball | cli | userdata) echo "$key $value" ;;
             deb) [[ $PM != apt ]] || echo "remote $value" ;;
             rpm) [[ $PM != dnf ]] || echo "remote $value" ;;
@@ -83,9 +84,19 @@ item_entries() {
     done < <(item_lines "$1")
 }
 
+# True for a component in the file of another distribution
+foreign() {
+    local distro
+    for distro in debian ubuntu fedora; do
+        [[ $distro != "$DISTRO" ]] &&
+            sections "$SETUP_DIR/components/$distro.list" | grep -qx "$1" && return 0
+    done
+    return 1
+}
+
 # True when there is something to do for ITEM on this machine
 is_available() {
-    [[ -f $SETUP_DIR/modules/$1.sh || -n $(item_entries "$1") ]]
+    ! foreign "$1" && [[ -f $SETUP_DIR/modules/$1.sh || -n $(item_entries "$1") ]]
 }
 
 # usage: expand_names NAME...

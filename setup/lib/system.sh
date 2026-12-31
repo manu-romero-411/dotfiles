@@ -103,6 +103,48 @@ pkg_install() {
     as_root apt-get install "${missing[@]}"
 }
 
+# usage: backports_install PACKAGE...
+# The version in CODENAME-backports, also over one already installed from stable
+backports_install() {
+    local package policy installed candidate
+    local suite=$CODENAME-backports
+    local wanted=() available=()
+    for package in "$@"; do
+        # fails while the backports are not configured yet: then it is wanted
+        policy=$(LC_ALL=C apt-cache policy -t "$suite" "$package" 2>/dev/null) || policy=
+        installed=$(sed -n 's/^  Installed: //p' <<<"$policy")
+        candidate=$(sed -n 's/^  Candidate: //p' <<<"$policy")
+        [[ -n $installed && $installed == "$candidate" ]] || wanted+=("$package")
+    done
+    if (( ${#wanted[@]} == 0 )); then
+        log_ok "backports: already installed"
+        return 0
+    fi
+
+    as_root apt-get update
+    if ! (( DRY_RUN )); then
+        for package in "${wanted[@]}"; do
+            if LC_ALL=C apt-cache policy -t "$suite" "$package" | grep '^  Candidate: [^(]' >/dev/null; then
+                available+=("$package")
+            else
+                log_warn "not available, skipped: $package"
+            fi
+        done
+        (( ${#available[@]} )) || return 0
+        wanted=("${available[@]}")
+    fi
+    log_info "installing from $suite: ${wanted[*]}"
+    as_root apt-get install -t "$suite" "${wanted[@]}"
+}
+
+i386_ready() {
+    [[ $ARCH != amd64 ]] || dpkg --print-foreign-architectures | grep -qx i386
+}
+
+add_i386() {
+    i386_ready || as_root dpkg --add-architecture i386
+}
+
 # usage: github_assets OWNER/REPO [QUERY]
 # Download URLs of the latest release, or of the releases QUERY asks for
 github_assets() {

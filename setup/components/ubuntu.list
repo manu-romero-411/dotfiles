@@ -1,0 +1,3 @@
+# What only Ubuntu and Linux Mint need
+[ubuntu-repos] universe, multiverse, restricted and backports, plus i386
+# modules/ubuntu-repos.sh

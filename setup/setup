@@ -18,7 +18,7 @@ usage() {
 Usage: setup [--dry-run] [--host NAME] all|name...
        setup [--host NAME] list [name]
 
-  all           everything in hosts/NAME.conf
+  all           the target of this distribution and everything in hosts/NAME.conf
   name...       targets or components, as shown by list
   list          targets with their members, and the known machines
   list NAME     one target, machine or component in detail
@@ -27,7 +27,7 @@ Usage: setup [--dry-run] [--host NAME] all|name...
   --host NAME   use hosts/NAME.conf (default: this hostname)
   -h, --help    show this help
 
-Base repositories and fonts are checked before installing anything.
+Distribution repositories and the base target are checked before anything else.
 LOG_LEVEL can be debug, info (default), warn or error.
 USAGE
 }
@@ -65,6 +65,12 @@ row() {
     printf '  %-18s %s\n' "$1" "$text"
 }
 
+# What everything else counts on, in this order
+prerequisites() {
+    echo "$DISTRO-repos"
+    members_of base
+}
+
 # usage: list [NAME]
 list() {
     local name=${1:-} member components
@@ -83,8 +89,8 @@ list() {
         item_entries "$name" | sed 's/^/    /'
         [[ ! -f $SETUP_DIR/modules/$name.sh ]] || echo "    module modules/$name.sh"
     elif load_host "$name"; then
-        echo "base (always): $(members_of base | paste -sd' ')"
-        components=$(expand_names "${TARGETS[@]}") || return 1
+        echo "always: $(prerequisites | paste -sd' ')"
+        components=$(expand_names "$DISTRO" "${TARGETS[@]}") || return 1
         for member in $components; do
             row "$member"
         done
@@ -120,17 +126,19 @@ apply_module() (
 # Repositories first, then all packages at once, then the modules
 install_items() {
     local item kind value package source exec app
-    local found=() packages=() remotes=() apps=() opts=() words=()
+    local found=() packages=() backports=() remotes=() apps=() opts=() words=()
     for item in "$@"; do
         if ! is_available "$item"; then
             log_warn "$item: not available on $DISTRO $ARCH, skipped"
             continue
         fi
         found+=("$item")
-        add_repo "$item"
+        # a module alone does not call for the repository: nothing to install here
+        [[ -z $(item_entries "$item") ]] || add_repo "$item"
         while read -r kind value; do
             case $kind in
                 package) read -ra words <<<"$value" && packages+=("${words[@]}") ;;
+                backports) read -ra words <<<"$value" && backports+=("${words[@]}") ;;
                 flatpak) read -ra words <<<"$value" && apps+=("${words[@]}") ;;
                 remote) remotes+=("$value") ;;
                 appimage | tarball | cli) opts+=("$item $kind $value") ;;
@@ -138,6 +146,8 @@ install_items() {
         done < <(item_entries "$item")
     done
 
+    # first: a new kernel must be there before anything builds modules for it
+    (( ${#backports[@]} == 0 )) || backports_install "${backports[@]}"
     (( ${#packages[@]} == 0 )) || pkg_install "${packages[@]}"
     # after the packages, which may be their dependencies
     for value in "${remotes[@]}"; do
@@ -161,7 +171,7 @@ install_items() {
 }
 
 main() {
-    local host=${HOSTNAME%%.*} item expanded
+    local host=${HOSTNAME%%.*} item expanded first
     local args=()
 
     while (( $# )); do
@@ -201,18 +211,19 @@ main() {
 
     if [[ ${args[*]} == all ]]; then
         load_host "$host" || die "no configuration for host '$host' (hosts/$host.conf)"
-        args=("${TARGETS[@]}")
+        args=("$DISTRO" "${TARGETS[@]}")
     else
         load_host "$host" || log_debug "no configuration for host '$host'"
     fi
 
-    # expanded first, so a wrong name stops everything before any change
-    expanded=$(expand_names base "${args[@]}" | awk '!seen[$0]++') || return 1
-    # base goes one by one: what comes next depends on it
-    for item in $(members_of base); do
+    mapfile -t first < <(prerequisites)
+    # expanded before installing, so a wrong name stops everything early
+    expanded=$(expand_names "${first[@]}" "${args[@]}" | awk '!seen[$0]++') || return 1
+    # the prerequisites go one by one: what comes next depends on them
+    for item in "${first[@]}"; do
         install_items "$item"
     done
-    mapfile -t args < <(grep -vxF "$(members_of base)" <<<"$expanded")
+    mapfile -t args < <(grep -vxF -f <(printf '%s\n' "${first[@]}") <<<"$expanded")
     (( ${#args[@]} == 0 )) || install_items "${args[@]}"
 }
 

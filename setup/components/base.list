@@ -1,7 +1,5 @@
-# Applied before anything else, on every machine. Order matters.
-
-[repos] Distribution repositories
-# modules/repos.sh
+# Applied before anything else, on every machine, right after the repositories
+# of its distribution
 
 [fonts] Microsoft core fonts, plus Carlito and Caladea (Calibri and Cambria)
 apt: ttf-mscorefonts-installer fonts-crosextra-carlito fonts-crosextra-caladea
