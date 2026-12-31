@@ -3,10 +3,11 @@ Type=Service
 ServiceTypes=KonqPopupMenu/Plugin
 MimeType=all/all;
 X-KDE-Priority=TopLevel
-Actions = openvscode
+Actions=openvscode
+TryExec=code
 
 [Desktop Action openvscode]
 Name=Open in Visual Studio Code
 Name[es]=Abrir en Visual Studio Code
-Exec=/usr/bin/code %f
+Exec=code %f
 Icon=vscode
