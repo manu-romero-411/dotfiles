@@ -11,10 +11,10 @@ source "$SETUP_DIR/lib/system.sh"
 
 usage() {
     cat <<USAGE
-Usage: setup [--dry-run] [--host NAME] [module...]
+Usage: setup [--dry-run] [--host NAME] [name...]
 
-Without module names, installs the host lists and applies the host modules.
-With module names, applies only those modules.
+Without names, installs the host lists and applies the host modules.
+With names, installs or applies only those lists and modules.
 
   --dry-run    show what would be done, change nothing
   --host NAME  use hosts/NAME.conf (default: this hostname)
@@ -24,12 +24,15 @@ LOG_LEVEL can be debug, info (default), warn or error.
 USAGE
 }
 
+# usage: install_lists NAME...
 install_lists() {
-    local name file package
+    local name file repo package
     local packages=()
-    for name in "${LISTS[@]}"; do
+    for name in "$@"; do
         file="$SETUP_DIR/lists/$name.apt"
         [[ -f $file ]] || die "unknown list: $name"
+        repo="$SETUP_DIR/repos/$name.sources"
+        [[ ! -f $repo ]] || add_repo "$repo"
         # one package per line, '#' starts a comment
         while read -r package; do
             packages+=("$package")
@@ -56,6 +59,20 @@ apply_module() (
         (( DRY_RUN )) || log_ok "$name: done"
     fi
 )
+
+# A name can be a list, a module or both (packages first, then their setup)
+apply_name() {
+    local name=$1 found=0
+    if [[ -f $SETUP_DIR/lists/$name.apt ]]; then
+        install_lists "$name"
+        found=1
+    fi
+    if [[ -f $SETUP_DIR/modules/$name.sh ]]; then
+        apply_module "$name"
+        found=1
+    fi
+    (( found )) || die "unknown list or module: $name"
+}
 
 main() {
     local host=${HOSTNAME%%.*} name
@@ -90,12 +107,12 @@ main() {
 
     if (( ${#requested[@]} )); then
         for name in "${requested[@]}"; do
-            apply_module "$name"
+            apply_name "$name"
         done
         return 0
     fi
 
-    (( ${#LISTS[@]} == 0 )) || install_lists
+    (( ${#LISTS[@]} == 0 )) || install_lists "${LISTS[@]}"
     (( ${#MODULES[@]} == 0 )) && return 0
     for name in "${MODULES[@]}"; do
         apply_module "$name"

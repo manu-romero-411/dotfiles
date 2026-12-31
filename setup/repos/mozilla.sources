@@ -1,0 +1,6 @@
+# Key: https://packages.mozilla.org/apt/repo-signing-key.gpg
+Types: deb
+URIs: https://packages.mozilla.org/apt
+Suites: mozilla
+Components: main
+Signed-By: /etc/apt/keyrings/packages.mozilla.org.asc

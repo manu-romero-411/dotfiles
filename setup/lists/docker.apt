@@ -1,0 +1,6 @@
+# Docker's own packages: they replace docker.io, which has to be removed first
+containerd.io
+docker-buildx-plugin
+docker-ce
+docker-ce-cli
+docker-compose-plugin

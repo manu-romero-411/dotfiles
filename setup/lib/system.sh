@@ -3,6 +3,7 @@
 # are handled in one place.
 
 DRY_RUN=${DRY_RUN:-0}
+APT_DIR=/etc/apt
 
 as_root() {
     if (( DRY_RUN )); then
@@ -38,7 +39,77 @@ apt_install() {
         log_ok "packages: already installed"
         return 0
     fi
-    log_info "installing: ${missing[*]}"
     as_root apt-get update
-    as_root apt-get install -y "${missing[@]}"
+    if ! (( DRY_RUN )); then
+        # one unknown name would make apt refuse the whole batch
+        local available=()
+        for package in "${missing[@]}"; do
+            if LC_ALL=C apt-cache policy "$package" | grep '^  Candidate: [^(]' >/dev/null; then
+                available+=("$package")
+            else
+                log_warn "not available, skipped: $package"
+            fi
+        done
+        (( ${#available[@]} )) || return 0
+        missing=("${available[@]}")
+    fi
+    log_info "installing: ${missing[*]}"
+    # --no-remove: stop instead of uninstalling something to make room
+    as_root apt-get install -y --no-remove "${missing[@]}"
+}
+
+# usage: repo_configured NAME URI_WITHOUT_SCHEME
+# True when this repository is already set up, under this name or any other:
+# two entries for one URI with different keys break apt.
+repo_configured() {
+    local dir=$APT_DIR/sources.list.d
+    [[ -e $dir/$1.list || -e $dir/$1.sources ]] ||
+        grep -qsE "^[^#]*//$2/?([[:space:]]|$)" "$APT_DIR/sources.list" "$dir"/*.{list,sources}
+}
+
+# usage: install_key URL PATH
+install_key() {
+    local url=$1 path=$2 tmp
+    if (( DRY_RUN )); then
+        log_info "[dry-run] download $url to $path"
+        return 0
+    fi
+    tmp=$(mktemp)
+    curl -fsSL "$url" -o "$tmp" || die "cannot download $url"
+    # a .gpg keyring must be binary, and vendors often publish armored keys
+    if [[ $path == *.gpg ]] && grep -q 'BEGIN PGP' "$tmp"; then
+        gpg --dearmor <"$tmp" >"$tmp.bin"
+        mv "$tmp.bin" "$tmp"
+    fi
+    as_root install -D -m 644 "$tmp" "$path"
+    rm -f "$tmp"
+}
+
+# usage: add_repo FILE.sources
+# The file is installed as it is, with @CODENAME@ replaced by the Debian
+# release. Its "# Key:" line says where the Signed-By keyring comes from. A
+# FILE.pref next to it is installed as the apt pinning of the repository.
+add_repo() {
+    local file=$1 name content key_url keyring uri codename
+    name=$(basename "$file" .sources)
+    codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+    content=$(sed "s/@CODENAME@/$codename/" "$file")
+    key_url=$(sed -n 's/^# Key: *//p' <<<"$content")
+    keyring=$(sed -n 's/^Signed-By: *//p' <<<"$content")
+    uri=$(sed -n 's|^URIs: *[a-z]*://||p' <<<"$content")
+    uri=${uri%/}
+    [[ -n $key_url && -n $keyring && -n $uri ]] ||
+        die "$file: '# Key:', 'URIs:' and 'Signed-By:' are required"
+
+    if repo_configured "$name" "$uri"; then
+        log_ok "repository $name: already configured"
+        return 0
+    fi
+    log_info "adding repository: $name"
+    apt_install ca-certificates curl gpg
+    install_key "$key_url" "$keyring"
+    if [[ -f ${file%.sources}.pref ]]; then
+        write_root_file "$APT_DIR/preferences.d/$name" "$(<"${file%.sources}.pref")"
+    fi
+    write_root_file "$APT_DIR/sources.list.d/$name.sources" "$content"
 }

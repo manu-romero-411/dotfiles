@@ -1,0 +1,7 @@
+# Key: https://download.docker.com/linux/debian/gpg
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: @CODENAME@
+Components: stable
+Architectures: amd64 arm64
+Signed-By: /etc/apt/keyrings/docker.asc
