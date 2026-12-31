@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # asusctl, its daemon and ROG Control Center, built from the latest release:
 # Debian does not package them. asus.list has what the build needs.
+# Programs, units and udev rules go to /usr/local; the data stays in /usr/share,
+# where upstream has its path written into the programs.
 # To upgrade, run /opt/asusctl/uninstall.sh and then setup again.
 
 repo=https://github.com/OpenGamingCollective/asusctl.git
@@ -11,7 +13,7 @@ module_check() {
         log_info "asusctl: only for ASUS laptops with Debian, nothing to do"
         return 0
     fi
-    [[ -x /usr/bin/asusd ]] && opt_has_uninstaller asusctl
+    [[ -x $LOCAL_DIR/bin/asusd ]] && opt_has_uninstaller asusctl
 }
 
 # usage: build TAG TMPDIR
@@ -22,13 +24,19 @@ build() {
     git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"
     # Debian's cargo, also where rustup comes first in the PATH
     PATH=/usr/bin:$PATH CARGO_TARGET_DIR=$target make -C "$tmp/src" all
-    PATH=/usr/bin:$PATH CARGO_TARGET_DIR=$target make -C "$tmp/src" install DESTDIR="$tmp/stage"
+    PATH=/usr/bin:$PATH CARGO_TARGET_DIR=$target make -C "$tmp/src" install DESTDIR="$tmp/stage" \
+        bindir="$LOCAL_DIR/bin" libdir="$LOCAL_DIR/lib"
+    # the units name /usr/bin, and D-Bus reads no policies from /usr/local
+    sed -i "s|=/usr/bin/|=$LOCAL_DIR/bin/|" "$tmp/stage$LOCAL_DIR"/lib/systemd/system/*.service
+    mkdir -p "$tmp/stage/etc/dbus-1/system.d"
+    mv "$tmp/stage/usr/share/dbus-1/system.d/asusd.conf" "$tmp/stage/etc/dbus-1/system.d/"
 }
 
 module_apply() {
     local tag tmp
-    if dpkg -S /usr/bin/asusd &>/dev/null; then
-        log_warn "asusctl: already installed from a package, remove it first"
+    # it would share /usr/share with this one: removing it later would break this
+    if [[ -e /usr/bin/asusd ]]; then
+        log_warn "asusctl: there is another one in /usr/bin, remove it first"
         return 0
     fi
     if (( DRY_RUN )); then
