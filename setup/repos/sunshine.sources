@@ -1,0 +1,7 @@
+# Key: https://dl.cloudsmith.io/public/lizardbyte/stable/gpg.04C871E8D308324E.key
+Types: deb
+URIs: https://dl.cloudsmith.io/public/lizardbyte/stable/deb/@DISTRO@
+Suites: @CODENAME@
+Components: main
+Architectures: amd64 arm64
+Signed-By: /usr/share/keyrings/lizardbyte-stable-archive-keyring.gpg

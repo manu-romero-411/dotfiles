@@ -2,3 +2,7 @@
 
 [moonlight] Moonlight game streaming client
 flatpak: com.moonlight_stream.Moonlight
+
+[sunshine] Sunshine game streaming host
+# no Fedora package: LizardByte's stable repository lags behind its releases
+apt: sunshine
