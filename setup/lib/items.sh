@@ -1,29 +1,51 @@
 # shellcheck shell=bash
-# Reading groups/*.list: what can be installed, and how on this machine.
+# Components are what can be installed or configured: the sections of
+# components/*.list (the item_* functions read them). Targets name several of
+# them: every components file is one, and targets.list defines more.
 
-# usage: group_names
-group_names() {
+DEFINITIONS=("$SETUP_DIR"/components/*.list "$SETUP_DIR/targets.list")
+
+# The targets that are a whole file
+file_targets() {
     local file
-    for file in "$SETUP_DIR"/groups/*.list; do
+    for file in "$SETUP_DIR"/components/*.list; do
         basename "$file" .list
     done
 }
 
-# usage: group_items GROUP
-group_items() {
-    sed -n 's/^\[\([^]]*\)\].*/\1/p' "$SETUP_DIR/groups/$1.list"
+# usage: sections FILE...
+# The names defined in these files
+sections() {
+    sed -n 's/^\[\([^]]*\)\].*/\1/p' "$@"
 }
 
-is_group() { [[ -f $SETUP_DIR/groups/$1.list ]]; }
+target_names() {
+    file_targets
+    sections "$SETUP_DIR/targets.list"
+}
+
+is_target() {
+    [[ -f $SETUP_DIR/components/$1.list ]] || item_lines "$1" | grep -q '^use:'
+}
+
+# usage: members_of TARGET
+# What it names directly: components or other targets
+members_of() {
+    if [[ -f $SETUP_DIR/components/$1.list ]]; then
+        sections "$SETUP_DIR/components/$1.list"
+    else
+        item_lines "$1" | sed -n 's/^use: *//p' | tr -s ' ' '\n'
+    fi
+}
 
 is_item() {
-    grep -qs "^\[$1\]" "$SETUP_DIR"/groups/*.list
+    grep -qs "^\[$1\]" "${DEFINITIONS[@]}"
 }
 
 # usage: item_title ITEM
 item_title() {
     local title
-    title=$(grep -hF "[$1] " "$SETUP_DIR"/groups/*.list)
+    title=$(grep -hF "[$1] " "${DEFINITIONS[@]}")
     echo "${title#*] }"
 }
 
@@ -32,7 +54,7 @@ item_title() {
 item_lines() {
     awk -v header="[$1]" '
         /^\[/ { inside = ($1 == header); next }
-        inside && !/^[[:space:]]*(#|$)/' "$SETUP_DIR"/groups/*.list
+        inside && !/^[[:space:]]*(#|$)/' "${DEFINITIONS[@]}"
 }
 
 # usage: item_entries ITEM
@@ -67,16 +89,35 @@ is_available() {
 }
 
 # usage: expand_names NAME...
-# Groups become their items; items stay as they are
+# The components behind these names, however deeply targets are nested
 expand_names() {
-    local name
+    local name members
     for name in "$@"; do
-        if is_group "$name"; then
-            group_items "$name"
+        [[ " ${EXPANDING:-} " != *" $name "* ]] || die "target loop:$EXPANDING $name"
+        if is_target "$name"; then
+            members=$(members_of "$name" | paste -sd' ')
+            # shellcheck disable=SC2086  # one word per name
+            EXPANDING="${EXPANDING:-} $name" expand_names $members || return 1
         elif is_item "$name"; then
             echo "$name"
         else
-            die "unknown group or app: $name (see: setup list)"
+            die "unknown component or target: $name (see: setup list)"
         fi
+    done
+}
+
+# usage: check_definitions RESERVED...
+# A name means one thing only, and targets.list holds nothing but targets
+check_definitions() {
+    local name repeated
+    repeated=$({
+        file_targets
+        sections "${DEFINITIONS[@]}"
+        printf '%s\n' "$@"
+    } | sort | uniq -d | paste -sd' ')
+    [[ -z $repeated ]] || die "names used twice: $repeated"
+    for name in $(sections "$SETUP_DIR/targets.list"); do
+        is_target "$name" && ! item_lines "$name" | grep -qv '^use:' ||
+            die "targets.list: $name takes 'use:' lines only"
     done
 }

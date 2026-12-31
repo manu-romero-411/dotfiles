@@ -1,0 +1,12 @@
+# Targets that pick components from anywhere, or other targets. Each file in
+# components/ is already a target with everything in it. Same format, with one
+# or more "use:" lines and nothing else:
+#
+#   [name] Title shown by list
+#   use: component-or-target other-one
+
+[hardware-fixes] Boot parameters and resume hooks the hardware needs
+use: kernel-params ethernet-resume
+
+[pc-tools] Disk tools, scanner and shell linter
+use: disk-tools simple-scan shellcheck

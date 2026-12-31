@@ -19,9 +19,9 @@ Usage: setup [--dry-run] [--host NAME] all|name...
        setup [--host NAME] list [name]
 
   all           everything in hosts/NAME.conf
-  name...       groups or apps, as shown by list
-  list          groups with their apps, and the known machines
-  list NAME     one group, machine or app in detail
+  name...       targets or components, as shown by list
+  list          targets with their members, and the known machines
+  list NAME     one target, machine or component in detail
 
   --dry-run     show what would be done, change nothing
   --host NAME   use hosts/NAME.conf (default: this hostname)
@@ -42,7 +42,7 @@ host_names() {
 # usage: load_host NAME
 # Defaults, then the values of the machine if it has a file
 load_host() {
-    ITEMS=()
+    TARGETS=()
     FLATPAK_FILESYSTEMS=(home)
     # shellcheck disable=SC2034  # read by modules
     KERNEL_PARAMS=() ETHERNET_RELOAD_MODULE=
@@ -52,37 +52,44 @@ load_host() {
     source "$conf"
 }
 
-# usage: item_row ITEM
-item_row() {
-    local note=
-    is_available "$1" || note=" (not available here)"
-    printf '  %-18s %s%s\n' "$1" "$(item_title "$1")" "$note"
+# usage: row NAME
+# A component or target, with its title and what a target contains
+row() {
+    local text
+    text=$(item_title "$1")
+    if is_target "$1"; then
+        text="${text:+$text }-> $(members_of "$1" | paste -sd' ')"
+    elif ! is_available "$1"; then
+        text+=" (not available here)"
+    fi
+    printf '  %-18s %s\n' "$1" "$text"
 }
 
 # usage: list [NAME]
 list() {
-    local name=${1:-} item
+    local name=${1:-} member components
     if [[ -z $name ]]; then
-        for name in $(group_names); do
-            printf '%-12s %s\n' "$name" "$(group_items "$name" | paste -sd' ')"
+        echo "Targets:"
+        for name in $(target_names); do
+            printf '  %-16s %s\n' "$name" "$(members_of "$name" | paste -sd' ')"
         done
         printf '\nMachines: %s\n' "$(host_names | paste -sd' ')"
-    elif is_group "$name"; then
-        for item in $(group_items "$name"); do
-            item_row "$item"
+    elif is_target "$name"; then
+        for member in $(members_of "$name"); do
+            row "$member"
         done
     elif is_item "$name"; then
-        item_row "$name"
+        row "$name"
         item_entries "$name" | sed 's/^/    /'
         [[ ! -f $SETUP_DIR/modules/$name.sh ]] || echo "    module modules/$name.sh"
     elif load_host "$name"; then
-        echo "base (always): $(group_items base | paste -sd' ')"
-        (( ${#ITEMS[@]} )) || return 0
-        for item in $(expand_names "${ITEMS[@]}"); do
-            item_row "$item"
+        echo "base (always): $(members_of base | paste -sd' ')"
+        components=$(expand_names "${TARGETS[@]}") || return 1
+        for member in $components; do
+            row "$member"
         done
     else
-        die "unknown group, app or machine: $name"
+        die "unknown target, component or machine: $name"
     fi
 }
 
@@ -181,6 +188,8 @@ main() {
     fi
 
     detect_system
+    # shellcheck disable=SC2046  # one word per name
+    check_definitions all list $(host_names)
 
     if [[ ${args[0]} == list ]]; then
         (( ${#args[@]} <= 2 )) || die "list takes one name"
@@ -192,7 +201,7 @@ main() {
 
     if [[ ${args[*]} == all ]]; then
         load_host "$host" || die "no configuration for host '$host' (hosts/$host.conf)"
-        args=("${ITEMS[@]}")
+        args=("${TARGETS[@]}")
     else
         load_host "$host" || log_debug "no configuration for host '$host'"
     fi
@@ -200,10 +209,10 @@ main() {
     # expanded first, so a wrong name stops everything before any change
     expanded=$(expand_names base "${args[@]}" | awk '!seen[$0]++') || return 1
     # base goes one by one: what comes next depends on it
-    for item in $(group_items base); do
+    for item in $(members_of base); do
         install_items "$item"
     done
-    mapfile -t args < <(grep -vxF "$(group_items base)" <<<"$expanded")
+    mapfile -t args < <(grep -vxF "$(members_of base)" <<<"$expanded")
     (( ${#args[@]} == 0 )) || install_items "${args[@]}"
 }
 

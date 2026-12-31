@@ -3,11 +3,11 @@
 System-level installers and tweaks. `$HOME` stays with chezmoi.
 
     ./setup/setup                 # help
-    ./setup/setup list            # groups, apps and machines
-    ./setup/setup list games      # one group (or one app, or one machine)
+    ./setup/setup list            # targets and machines
+    ./setup/setup list games      # one target (or one component, or one machine)
     ./setup/setup --dry-run all   # show what would change
     ./setup/setup all             # everything for this machine
-    ./setup/setup vscode office   # only these apps or groups
+    ./setup/setup vscode office   # only these targets or components
 
 Run it as your user; it calls `sudo` when needed. It works on Debian stable,
 Ubuntu, Linux Mint and Fedora (including Asahi), on amd64 and arm64, and refuses
@@ -15,15 +15,34 @@ to run anywhere else. `LOG_LEVEL` can be `debug`, `info`, `warn` or `error`.
 
 ## Layout
 
-- `groups/GROUP.list`: the apps of one group and how to install each one.
+- `components/FILE.list`: components and how to install each one.
+- `targets.list`: targets that combine components and other targets.
 - `hosts/NAME.conf`: what one machine gets, and its values.
 - `repos/APP.sources` / `APP.repo`: third-party apt or dnf repository of an app.
 - `modules/APP.sh`: what an app needs beyond installing packages.
-- `lib/`: logging, reading the groups and every operation on the system.
+- `lib/`: logging, reading the definitions and every operation on the system.
 
-## Adding an app
+## Components and targets
 
-Add a section to a group file:
+A component is one app or one piece of configuration, and can always be run on
+its own. A target is a name for several of them. Both are run the same way:
+
+    ./setup/setup kernel-params     # one component
+    ./setup/setup hardware-fixes    # one target
+
+Every file in `components/` is a target with everything in it. To pick from
+several files, or to reuse other targets, add a section to `targets.list`:
+
+    [laptop] What both laptops share
+    use: pc-tools hardware-fixes vlc
+
+then name it in the `TARGETS` of each host file, or in another target. A
+component reached twice runs once. Names are unique across components, targets
+and machines; a repeated name or a target that includes itself stops setup.
+
+## Adding a component
+
+Add a section to a file in `components/`:
 
     [name] Title shown by list
     pkg: same-package-everywhere
@@ -35,7 +54,7 @@ Keys: `pkg`, `apt`, `dnf`, `debian`, `ubuntu`, `fedora`, `flatpak`, and `deb` or
 `rpm` for a downloadable package, written as `package URL` or
 `package github:OWNER/REPO` (latest release). `appimage` and `tarball` are for
 apps in `/opt` (see below). `[amd64]` or `[arm64]` restricts a line to that
-architecture. Names of apps and groups must be unique.
+architecture.
 
 Downloadable packages are not upgraded by the package manager, and setup leaves
 them alone once installed.
@@ -66,7 +85,7 @@ in your home, so only its launcher is in `/opt`.
 
 ## Base
 
-The `base` group is checked before installing anything:
+The `base` target is checked before anything else runs:
 
 - Debian: `main contrib non-free non-free-firmware`, updates, security and
   backports in `debian.sources`; other entries for the same repositories are
@@ -108,8 +127,8 @@ Set in the host file; a module with no value does nothing.
 
 ## Writing a module
 
-Name it after the app and define `module_check` (succeeds when there is nothing
-to do) and `module_apply`. Modules run after the packages, can tell systems apart
+Name it after the component and define `module_check` (succeeds when there is nothing
+to do) and `module_apply`. A module still needs its section in `components/`. Modules run after the packages, can tell systems apart
 with `$DISTRO` and `$ARCH`, and change the system only through the helpers in
 `lib/system.sh`, so `--dry-run` keeps working. Values that differ between
 machines belong in the host file, not in the module.
