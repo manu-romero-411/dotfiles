@@ -1,0 +1,3 @@
+# NVIDIA's keyring package writes the real sources and keeps the key current
+# Package: cuda-keyring https://developer.download.nvidia.com/compute/cuda/repos/debian@RELEASE@/x86_64/cuda-keyring_1.1-1_all.deb
+URIs: https://developer.download.nvidia.com/compute/cuda/repos/debian@RELEASE@/x86_64/

@@ -31,7 +31,6 @@ detect_system() {
         fedora | fedora-asahi-remix) DISTRO=fedora PM=dnf ;;
         *) die "unsupported distribution: $id (only Debian, Ubuntu, Mint and Fedora)" ;;
     esac
-    # shellcheck disable=SC2034  # read by modules
     RELEASE=$(os_value VERSION_ID)
     case $(uname -m) in
         x86_64) ARCH=amd64 ;;
@@ -219,17 +218,19 @@ install_key() {
 
 # usage: add_repo NAME
 # Third-party repository of an app, if repos/ has one for this package manager.
-# apt: repos/NAME.sources, with @DISTRO@ and @CODENAME@ replaced; its "# Key:"
-# line says where the Signed-By keyring comes from, and NAME.pref is its pinning.
+# apt: repos/NAME.sources, with @DISTRO@, @CODENAME@ and @RELEASE@ replaced; its
+# "# Key:" line says where the Signed-By keyring comes from, and NAME.pref is its
+# pinning. With a "# Package: NAME URL" line, that package sets up everything.
 # dnf: repos/NAME.repo, installed as it is.
 add_repo() {
-    local name=$1 file content uri key_url keyring
+    local name=$1 file content uri key_url keyring package url
     case $PM in
         apt) file=$SETUP_DIR/repos/$name.sources ;;
         dnf) file=$SETUP_DIR/repos/$name.repo ;;
     esac
     [[ -f $file ]] || return 0
-    content=$(sed -e "s/@DISTRO@/$DISTRO/g" -e "s/@CODENAME@/$CODENAME/g" "$file")
+    content=$(sed -e "s/@DISTRO@/$DISTRO/g" -e "s/@CODENAME@/$CODENAME/g" \
+        -e "s/@RELEASE@/$RELEASE/g" "$file")
     uri=$(sed -n -e 's|^URIs: *[a-z]*://||p' -e 's|^baseurl=[a-z]*://||p' <<<"$content")
     uri=${uri%/}
     [[ -n $uri ]] || die "$file: no repository URL"
@@ -242,6 +243,12 @@ add_repo() {
     if [[ $PM == dnf ]]; then
         write_root_file "$DNF_REPO_DIR/$name.repo" "$content"
         return 0
+    fi
+
+    read -r package url <<<"$(sed -n 's/^# Package: *//p' <<<"$content")"
+    if [[ -n $package ]]; then
+        remote_install "$package" "$url"
+        return
     fi
 
     key_url=$(sed -n 's/^# Key: *//p' <<<"$content")

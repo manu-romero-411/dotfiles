@@ -1,0 +1,6 @@
+# The driver comes first: nvidia-tweaks needs it
+[nvidia-driver] NVIDIA driver with open kernel modules, latest from NVIDIA
+debian[amd64]: linux-headers-amd64 nvidia-open nvidia-driver-libs:i386
+
+[nvidia-tweaks] Module options, udev rules and powerd-watch from nvidia-tweaks
+# modules/nvidia-tweaks.sh

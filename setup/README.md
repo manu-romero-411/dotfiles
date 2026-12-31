@@ -101,7 +101,9 @@ The `base` target is checked before anything else runs:
 
 `repos/APP.sources` is a regular deb822 file with a few additions: a `# Key:`
 line with the URL of the signing key, saved to the `Signed-By` path, and
-`@DISTRO@` and `@CODENAME@` placeholders. An optional `repos/APP.pref` holds its
+`@DISTRO@`, `@CODENAME@` and `@RELEASE@` placeholders. When the vendor ships a
+keyring package that writes the sources itself, a `# Package: NAME URL` line
+replaces the key and `Signed-By`. An optional `repos/APP.pref` holds its
 apt pinning. `repos/APP.repo` is a regular dnf file. A repository that is already
 configured, under any file name, is left alone.
 
