@@ -1,0 +1,6 @@
+# Newer Lutris than Debian's, built by its authors on the openSUSE Build Service
+# Key: https://download.opensuse.org/repositories/home:/strycore:/lutris/Debian_@RELEASE@/Release.key
+Types: deb
+URIs: https://download.opensuse.org/repositories/home:/strycore:/lutris/Debian_@RELEASE@/
+Suites: ./
+Signed-By: /etc/apt/keyrings/lutris.gpg

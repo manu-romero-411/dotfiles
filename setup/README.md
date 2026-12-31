@@ -113,7 +113,8 @@ line with the URL of the signing key, saved to the `Signed-By` path, and
 `@DISTRO@`, `@CODENAME@` and `@RELEASE@` placeholders. When the vendor ships a
 keyring package that writes the sources itself, a `# Package: NAME URL` line
 replaces the key and `Signed-By`. An optional `repos/APP.pref` holds its
-apt pinning. `repos/APP.repo` is a regular dnf file. A repository that is already
+apt pinning. `repos/APP.DISTRO.sources` is for a repository that only exists for
+that distribution. `repos/APP.repo` is a regular dnf file. A repository that is already
 configured, under any file name, is left alone.
 
 The package manager runs without `-y`: it asks before installing dependencies or

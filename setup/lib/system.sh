@@ -269,11 +269,16 @@ install_key() {
 # apt: repos/NAME.sources, with @DISTRO@, @CODENAME@ and @RELEASE@ replaced; its
 # "# Key:" line says where the Signed-By keyring comes from, and NAME.pref is its
 # pinning. With a "# Package: NAME URL" line, that package sets up everything.
+# NAME.DISTRO.sources is used instead on that distribution, for vendors that only
+# publish for some.
 # dnf: repos/NAME.repo, installed as it is.
 add_repo() {
     local name=$1 file content uri key_url keyring package url
     case $PM in
-        apt) file=$SETUP_DIR/repos/$name.sources ;;
+        apt)
+            file=$SETUP_DIR/repos/$name.$DISTRO.sources
+            [[ -f $file ]] || file=$SETUP_DIR/repos/$name.sources
+            ;;
         dnf) file=$SETUP_DIR/repos/$name.repo ;;
     esac
     [[ -f $file ]] || return 0
