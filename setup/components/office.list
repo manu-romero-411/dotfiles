@@ -1,5 +1,7 @@
 [libreoffice] LibreOffice in Spanish, with KDE integration
-apt: libreoffice libreoffice-l10n-es libreoffice-plasma hunspell-es
+backports: libreoffice libreoffice-l10n-es libreoffice-plasma
+ubuntu: libreoffice libreoffice-l10n-es libreoffice-plasma
+apt: hunspell-es
 dnf: libreoffice libreoffice-langpack-es libreoffice-kf6 hunspell-es
 
 [onlyoffice] OnlyOffice

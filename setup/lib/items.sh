@@ -74,7 +74,7 @@ item_entries() {
         [[ -z $arch || $arch == "$ARCH" ]] || continue
         case $key in
             pkg | "$PM" | "$DISTRO") echo "package $value" ;;
-            backports) [[ $PM != apt ]] || echo "backports $value" ;;
+            backports) [[ $DISTRO != debian ]] || echo "backports $value" ;;
             flatpak | appimage | tarball | cli | userdata) echo "$key $value" ;;
             deb) [[ $PM != apt ]] || echo "remote $value" ;;
             rpm) [[ $PM != dnf ]] || echo "remote $value" ;;

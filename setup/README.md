@@ -50,7 +50,7 @@ Add a section to a file in `components/`:
     fedora: fedora-only-package
     flatpak[amd64]: org.example.App
 
-Keys: `pkg`, `apt`, `dnf`, `debian`, `ubuntu`, `fedora`, `backports` (apt
+Keys: `pkg`, `apt`, `dnf`, `debian`, `ubuntu`, `fedora`, `backports` (Debian
 packages taken from the backports suite), `flatpak`, and `deb` or
 `rpm` for a downloadable package, written as `package URL` or
 `package github:OWNER/REPO` (latest release). `appimage` and `tarball` are for
@@ -103,8 +103,8 @@ Caladea):
 - `fedora-repos`: RPM Fusion.
 - i386 on Debian, Ubuntu and Mint when the machine is amd64.
 
-On Debian, `setup all` also takes the kernel, its headers and the firmware from
-backports.
+On Debian, `setup all` also takes the kernel, its headers, the firmware and
+LibreOffice from backports.
 
 ## Third-party repositories
 
