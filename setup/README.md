@@ -14,7 +14,10 @@ Run it as your user; it calls `sudo` when needed. Debian only for now.
 
 - `hosts/NAME.conf`: lists, modules and values for one machine.
 - `lists/NAME.apt`: one package per line, `#` for comments. A package that only
-  exists as a downloadable `.deb` is written as `package URL`.
+  exists as a downloadable `.deb` is written as `package URL`, or as
+  `package github:OWNER/REPO` to take it from the latest release. These are not
+  upgraded by apt, and setup leaves them alone once installed.
+- `lists/NAME.flatpak`: one Flathub application ID per line.
 - `repos/NAME.sources`: third-party apt repository that the list `NAME` needs.
 - `modules/NAME.sh`: one thing that needs more than `apt install`.
 - `lib/`: logging and every operation that changes the system.
@@ -29,6 +32,13 @@ name, is left alone.
 
 apt runs without `-y`: it asks before installing dependencies or removing
 anything.
+
+## Flatpak permissions
+
+Every flatpak installed by setup gets access to the paths in the
+`FLATPAK_FILESYSTEMS` variable of the host file (only the home directory by
+default), as a user override. Running setup again adds new paths, but removing
+one does not revoke it: use `flatpak override --user --reset APP` for that.
 
 ## Writing a module
 

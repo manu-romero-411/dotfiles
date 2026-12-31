@@ -22,42 +22,72 @@ Usage: setup [--dry-run] [--host NAME] all|name...
 
 LOG_LEVEL can be debug, info (default), warn or error.
 
-Lists:   $(names lists apt)
+Lists:   $(names lists apt flatpak)
 Modules: $(names modules sh)
 USAGE
 }
 
-# usage: names DIRECTORY EXTENSION
+# usage: names DIRECTORY EXTENSION...
 names() {
-    local file
-    for file in "$SETUP_DIR/$1"/*."$2"; do
-        basename "$file" ".$2"
-    done | paste -sd' '
+    local ext file
+    for ext in "${@:2}"; do
+        for file in "$SETUP_DIR/$1"/*."$ext"; do
+            basename "$file" ".$ext"
+        done
+    done | sort -u | paste -sd' '
+}
+
+# usage: is_list NAME
+is_list() {
+    [[ -f $SETUP_DIR/lists/$1.apt || -f $SETUP_DIR/lists/$1.flatpak ]]
+}
+
+# usage: list_lines FILE
+# Its lines without comments and blank lines
+list_lines() {
+    sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$1"
 }
 
 # usage: install_lists NAME...
 install_lists() {
-    local name file repo package url i
-    local packages=() debs=() urls=()
+    local name file repo package url app i
+    local packages=() debs=() urls=() apps=()
     for name in "$@"; do
-        file="$SETUP_DIR/lists/$name.apt"
-        [[ -f $file ]] || die "unknown list: $name"
+        is_list "$name" || die "unknown list: $name"
         repo="$SETUP_DIR/repos/$name.sources"
         [[ ! -f $repo ]] || add_repo "$repo"
-        # "package" or "package URL_of_its_deb" per line, '#' starts a comment
-        while read -r package url; do
-            if [[ -n $url ]]; then
-                debs+=("$package")
-                urls+=("$url")
-            else
-                packages+=("$package")
-            fi
-        done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$file")
+
+        file="$SETUP_DIR/lists/$name.apt"
+        if [[ -f $file ]]; then
+            # "package" or "package URL_of_its_deb" per line
+            while read -r package url; do
+                if [[ -n $url ]]; then
+                    debs+=("$package")
+                    urls+=("$url")
+                else
+                    packages+=("$package")
+                fi
+            done < <(list_lines "$file")
+        fi
+
+        file="$SETUP_DIR/lists/$name.flatpak"
+        if [[ -f $file ]]; then
+            while read -r app; do
+                apps+=("$app")
+            done < <(list_lines "$file")
+        fi
     done
     (( ${#packages[@]} == 0 )) || apt_install "${packages[@]}"
     # after the rest, which may be their dependencies
     for i in "${!debs[@]}"; do
         deb_install "${debs[i]}" "${urls[i]}"
+    done
+
+    (( ${#apps[@]} == 0 )) && return 0
+    flatpak_install "${apps[@]}"
+    # every time, so a change in the host file reaches what is already installed
+    for app in "${apps[@]}"; do
+        flatpak_allow "$app" "${FLATPAK_FILESYSTEMS[@]}"
     done
 }
 
@@ -83,7 +113,7 @@ apply_module() (
 # A name can be a list, a module or both (packages first, then their setup)
 apply_name() {
     local name=$1 found=0
-    if [[ -f $SETUP_DIR/lists/$name.apt ]]; then
+    if is_list "$name"; then
         install_lists "$name"
         found=1
     fi
@@ -127,6 +157,7 @@ main() {
     [[ -f $conf ]] || die "no configuration for host '$host' ($conf)"
     LISTS=()
     MODULES=()
+    FLATPAK_FILESYSTEMS=(home)
     # shellcheck source=/dev/null
     source "$conf"
 

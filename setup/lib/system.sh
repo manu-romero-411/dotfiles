@@ -4,6 +4,7 @@
 
 DRY_RUN=${DRY_RUN:-0}
 APT_DIR=/etc/apt
+FLATHUB_REPO=https://dl.flathub.org/repo/flathub.flatpakrepo
 
 as_root() {
     if (( DRY_RUN )); then
@@ -58,7 +59,17 @@ apt_install() {
     as_root apt-get install "${missing[@]}"
 }
 
-# usage: deb_install PACKAGE URL
+# usage: github_deb_url OWNER/REPO
+# URL of the .deb for this architecture in the latest release
+github_deb_url() {
+    local arch
+    arch=$(dpkg --print-architecture)
+    curl -fsSL "https://api.github.com/repos/$1/releases/latest" |
+        sed -n "s/.*\"browser_download_url\": *\"\([^\"]*[-_]$arch\.deb\)\".*/\1/p" |
+        sed -n 1p
+}
+
+# usage: deb_install PACKAGE URL|github:OWNER/REPO
 # For vendors that publish a .deb and no repository
 deb_install() {
     local package=$1 url=$2 dir
@@ -71,11 +82,52 @@ deb_install() {
         return 0
     fi
     apt_install ca-certificates curl
+    if [[ $url == github:* ]]; then
+        url=$(github_deb_url "${url#github:}") || die "cannot query $2"
+        [[ -n $url ]] || die "no .deb for this architecture in $2"
+    fi
     dir=$(mktemp -d)
     chmod 755 "$dir" # apt reads the file as its own user
     curl -fsSL "$url" -o "$dir/$package.deb" || die "cannot download $url"
     as_root apt-get install "$dir/$package.deb"
     rm -rf "$dir"
+}
+
+# usage: flatpak_install APP...
+# From Flathub, system-wide
+flatpak_install() {
+    local app
+    local missing=()
+    pkg_installed flatpak || apt_install flatpak
+    for app in "$@"; do
+        flatpak info "$app" &>/dev/null || missing+=("$app")
+    done
+    if (( ${#missing[@]} == 0 )); then
+        log_ok "flatpaks: already installed"
+        return 0
+    fi
+    as_root flatpak remote-add --if-not-exists flathub "$FLATHUB_REPO"
+    log_info "installing: ${missing[*]}"
+    as_root flatpak install flathub "${missing[@]}"
+}
+
+# usage: flatpak_allow APP [PATH...]
+# Lets the sandbox of APP reach these paths, for this user only. "home" is the
+# whole home directory.
+flatpak_allow() {
+    local app=$1 path
+    local options=()
+    shift
+    (( $# )) || return 0
+    for path in "$@"; do
+        options+=("--filesystem=$path")
+    done
+    if (( DRY_RUN )); then
+        log_info "[dry-run] flatpak override --user ${options[*]} $app"
+        return 0
+    fi
+    log_info "$app: access to $*"
+    flatpak override --user "${options[@]}" "$app"
 }
 
 # usage: repo_configured NAME URI_WITHOUT_SCHEME
