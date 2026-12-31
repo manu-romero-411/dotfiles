@@ -82,7 +82,8 @@ The icon is `icons/NAME.svg` when the repository has one, and the one shipped by
 the app otherwise.
 
 Whatever else is installed without the package manager leaves an `uninstall.sh`
-in `/opt/NAME` too: `asusctl`, `microsoft-core-fonts` (Fedora), `nvidia-tweaks` (run it as
+in `/opt/NAME` too: `asusctl`, `waydroid-nvidia` (Android apps and data are
+kept), `microsoft-core-fonts` (Fedora), `nvidia-tweaks` (run it as
 your user) and `retrobox-setup` (as your user too: Retrobox replaces its own
 folder on every update). If they were installed already, running setup again only
 adds the script.
@@ -153,6 +154,13 @@ Set in the host file; a module with no value does nothing.
 | `KERNEL_PARAMS` | `kernel-params` | extra kernel command line parameters |
 | `ETHERNET_RELOAD_MODULE` | `ethernet-resume` | network driver reloaded after suspend |
 | `RETROBOX_OPTIONS` | `retrobox` | options of the Retrobox installer (`--user` by default) |
+| `WAYDROID_OPTIONS` | `waydroid-nvidia` | options of `waydroid-nvidia-setup` (`-s VANILLA --mode nvidia-prolapse`) |
+| `WAYDROID_PROPS` | `waydroid-nvidia` | Waydroid properties, as `name=value` |
+| `WAYDROID_MICROG` | `waydroid-nvidia` | install microG (`true`) |
+| `WAYDROID_APPS` | `waydroid-nvidia` | F-Droid packages to install (Aurora Store) |
+| `WAYDROID_REVIEW` | `waydroid-nvidia` | read the upstream installer before it runs as root (`true`) |
+| `WAYDROID_PROVENANCE` | `waydroid-nvidia` | ask for `gh auth login`, to check who built the release (`true`) |
+| `WAYDROID_TIMEOUT` | `waydroid-nvidia` | seconds to wait for Android (`180`) |
 
 ## Writing a module
 

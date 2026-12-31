@@ -41,12 +41,20 @@ host_names() {
 
 # usage: load_host NAME
 # Defaults, then the values of the machine if it has a file
+# shellcheck disable=SC2034  # most are read by modules
 load_host() {
     TARGETS=()
     FLATPAK_FILESYSTEMS=(home)
-    # shellcheck disable=SC2034  # read by modules
     RETROBOX_OPTIONS=(--user)
-    # shellcheck disable=SC2034  # read by modules
+    # options of waydroid-nvidia-setup, then what happens inside Android
+    WAYDROID_OPTIONS=(-s VANILLA --mode nvidia-prolapse)
+    WAYDROID_PROPS=(
+        persist.waydroid.udev=true persist.waydroid.uevent=true
+        persist.waydroid.multi_windows=false persist.waydroid.suspend=true
+    )
+    WAYDROID_MICROG=true
+    WAYDROID_APPS=(com.aurora.store)
+    WAYDROID_REVIEW=true WAYDROID_PROVENANCE=true WAYDROID_TIMEOUT=180
     KERNEL_PARAMS=() ETHERNET_RELOAD_MODULE=
     ONLY=()
     local conf="$SETUP_DIR/hosts/$1.conf"
