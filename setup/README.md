@@ -83,7 +83,7 @@ the app otherwise.
 
 Whatever else is installed without the package manager leaves an `uninstall.sh`
 in `/opt/NAME` too: `asusctl`, `waydroid-nvidia` (Android apps and data are
-kept), `microsoft-core-fonts` (Fedora), `nvidia-tweaks` (run it as
+kept, unless run with `--purge`), `microsoft-core-fonts` (Fedora), `nvidia-tweaks` (run it as
 your user) and `retrobox-setup` (as your user too: Retrobox replaces its own
 folder on every update). If they were installed already, running setup again only
 adds the script.

@@ -47,7 +47,7 @@ blocker() {
         # the installer checks with gh that the release was built by its CI
         version=$(gh --version 2>/dev/null | awk 'NR == 1 {print $3}')
         if [[ -z $version ]] || dpkg --compare-versions "$version" lt "$gh_min"; then
-            echo "it needs gh $gh_min or newer: run 'setup waydroid', or 'apt install gh'"
+            echo "it needs gh $gh_min or newer: sudo apt update && sudo apt install gh"
         elif ! gh auth status &>/dev/null; then
             echo "run 'gh auth login' and then setup again"
         fi
@@ -79,15 +79,40 @@ install_release() {
 
 # usage: install_system TMPDIR
 install_system() {
+    # yours, not root's: the uninstaller runs with sudo
+    local data=${XDG_DATA_HOME:-$HOME/.local/share}
+
     # the uninstaller goes first, so a failed install can be removed or retried
     save_uninstaller waydroid-nvidia <<SCRIPT
+# With --purge, Android goes too: images, apps and their data
 [ "\$(id -u)" -eq 0 ] || exec sudo sh "\$0" "\$@"
 set -e
+case \${1:-} in
+    '') purge= ;;
+    --purge)
+        purge=y
+        printf 'Delete every Android app and all its data? [y/N] '
+        read -r answer
+        [ "\$answer" = y ] || exit 0
+        ;;
+    *) echo "usage: \$0 [--purge]" >&2; exit 2 ;;
+esac
 systemctl disable --now waydroid-container.service || true
+
+if [ "\$purge" ]; then
+    # deleting through a mount would reach further than Waydroid
+    if grep -qE " (/var/lib/waydroid|$data/waydroid)[/ ]" /proc/self/mountinfo; then
+        echo 'Waydroid is still mounted: reboot and run this again' >&2
+        exit 1
+    fi
+    rm -rf /var/lib/waydroid "$data/waydroid"
+    rm -f "$data/applications/Waydroid.desktop" "$data/applications"/waydroid.*.desktop
+fi
+
 [ ! -x $installer ] || bash $installer --uninstall
 rm -rf /var/lib/waydroid-nvidia /var/lib/waydroid/nvidia-source-native-* \\
     /var/lib/waydroid/nvidia-prolapse $dir
-echo 'Kept, delete by hand if unwanted: /var/lib/waydroid ~/.local/share/waydroid'
+[ "\$purge" ] || echo 'Kept, delete by hand if unwanted: /var/lib/waydroid $data/waydroid'
 SCRIPT
     [[ -x $installer ]] || install_release "$1"
     as_root waydroid-nvidia-setup "${WAYDROID_OPTIONS[@]}"
@@ -213,9 +238,4 @@ module_apply() {
         return 0
     fi
     setup_android "$tmp"
-
-    if systemctl is-enabled --quiet dnsmasq.service 2>/dev/null; then
-        log_warn "waydroid-nvidia: the system dnsmasq may stop Waydroid's network after a reboot:"
-        log_warn "  sudo systemctl disable --now dnsmasq, if nothing else needs it"
-    fi
 }

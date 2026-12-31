@@ -1,0 +1,8 @@
+# setup installs the dependencies, so the upstream installer gets --no-deps. gh
+# comes from GitHub's repository: Debian's is too old to check the release
+[waydroid-nvidia] Waydroid accelerated on NVIDIA, with microG and Aurora Store
+# modules/waydroid-nvidia.sh
+debian[amd64]: gh lxc python3 python3-gi python3-dbus nftables dnsmasq-base
+debian[amd64]: gir1.2-gtk-3.0 binutils e2fsprogs util-linux zstd curl git make patch
+debian[amd64]: jq less libepoxy0 libdrm2 libgbm1 libx11-6 libexpat1 libvulkan1
+backports[amd64]: python3-gbinder
