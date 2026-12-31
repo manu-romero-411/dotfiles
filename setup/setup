@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Install and configure system-level things on this machine.
+# $HOME is chezmoi's job; everything that needs root lives here.
+set -euo pipefail
+
+SETUP_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/log.sh
+source "$SETUP_DIR/lib/log.sh"
+# shellcheck source=lib/system.sh
+source "$SETUP_DIR/lib/system.sh"
+
+usage() {
+    cat <<USAGE
+Usage: setup [--dry-run] [--host NAME] [module...]
+
+Without module names, installs the host lists and applies the host modules.
+With module names, applies only those modules.
+
+  --dry-run    show what would be done, change nothing
+  --host NAME  use hosts/NAME.conf (default: this hostname)
+  -h, --help   show this help
+
+LOG_LEVEL can be debug, info (default), warn or error.
+USAGE
+}
+
+install_lists() {
+    local name file package
+    local packages=()
+    for name in "${LISTS[@]}"; do
+        file="$SETUP_DIR/lists/$name.apt"
+        [[ -f $file ]] || die "unknown list: $name"
+        # one package per line, '#' starts a comment
+        while read -r package; do
+            packages+=("$package")
+        done < <(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$file")
+    done
+    (( ${#packages[@]} == 0 )) || apt_install "${packages[@]}"
+}
+
+apply_module() (
+    # Runs in a subshell, so one module's functions and variables never leak
+    name=$1
+    file="$SETUP_DIR/modules/$name.sh"
+    [[ -f $file ]] || die "unknown module: $name"
+    # shellcheck source=/dev/null
+    source "$file"
+    declare -F module_check module_apply >/dev/null ||
+        die "$name: a module needs module_check and module_apply"
+
+    if module_check; then
+        log_ok "$name: already applied"
+    else
+        log_info "$name: applying"
+        module_apply
+        (( DRY_RUN )) || log_ok "$name: done"
+    fi
+)
+
+main() {
+    local host=${HOSTNAME%%.*} name
+    local requested=()
+
+    while (( $# )); do
+        case $1 in
+            --dry-run) DRY_RUN=1 ;;
+            --host)
+                [[ -n ${2:-} ]] || die "--host needs a name"
+                host=$2
+                shift
+                ;;
+            -h | --help)
+                usage
+                return 0
+                ;;
+            -*) die "unknown option: $1" ;;
+            *) requested+=("$1") ;;
+        esac
+        shift
+    done
+
+    (( EUID != 0 )) || die "run as your user: sudo is used only where needed"
+
+    local conf="$SETUP_DIR/hosts/$host.conf"
+    [[ -f $conf ]] || die "no configuration for host '$host' ($conf)"
+    LISTS=()
+    MODULES=()
+    # shellcheck source=/dev/null
+    source "$conf"
+
+    if (( ${#requested[@]} )); then
+        for name in "${requested[@]}"; do
+            apply_module "$name"
+        done
+        return 0
+    fi
+
+    (( ${#LISTS[@]} == 0 )) || install_lists
+    (( ${#MODULES[@]} == 0 )) && return 0
+    for name in "${MODULES[@]}"; do
+        apply_module "$name"
+    done
+}
+
+main "$@"

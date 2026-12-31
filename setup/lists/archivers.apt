@@ -1,0 +1,16 @@
+# Compressors and extractors, all from Debian main
+7zip
+arj
+brotli
+bzip2
+cabextract
+lhasa
+lz4
+lzip
+lzop
+ncompress
+unar        # also extracts RAR without non-free
+unzip
+xz-utils
+zip
+zstd
