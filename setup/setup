@@ -45,6 +45,8 @@ load_host() {
     TARGETS=()
     FLATPAK_FILESYSTEMS=(home)
     # shellcheck disable=SC2034  # read by modules
+    RETROBOX_OPTIONS=(--user)
+    # shellcheck disable=SC2034  # read by modules
     KERNEL_PARAMS=() ETHERNET_RELOAD_MODULE=
     local conf="$SETUP_DIR/hosts/$1.conf"
     [[ -f $conf ]] || return 1

@@ -136,6 +136,7 @@ Set in the host file; a module with no value does nothing.
 | `SWAPPINESS` | `sysctl` | `vm.swappiness` |
 | `KERNEL_PARAMS` | `kernel-params` | extra kernel command line parameters |
 | `ETHERNET_RELOAD_MODULE` | `ethernet-resume` | network driver reloaded after suspend |
+| `RETROBOX_OPTIONS` | `retrobox` | options of the Retrobox installer (`--user` by default) |
 
 ## Writing a module
 

@@ -13,6 +13,10 @@ pkg[amd64]: lutris
 deb: heroic github:Heroic-Games-Launcher/HeroicGamesLauncher
 rpm: heroic github:Heroic-Games-Launcher/HeroicGamesLauncher
 
+# Installed by its own script, not by the package manager
+[retrobox] Retrobox (installer options: RETROBOX_OPTIONS in the machine file)
+# modules/retrobox.sh
+
 [gnome-games] GNOME board and puzzle games
 apt: gnome-games
 dnf: aisleriot gnome-chess gnome-mahjongg gnome-mines gnome-sudoku quadrapassel
