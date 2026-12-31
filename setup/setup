@@ -10,6 +10,8 @@ source "$SETUP_DIR/lib/log.sh"
 source "$SETUP_DIR/lib/system.sh"
 # shellcheck source=lib/items.sh
 source "$SETUP_DIR/lib/items.sh"
+# shellcheck source=lib/opt.sh
+source "$SETUP_DIR/lib/opt.sh"
 
 usage() {
     cat <<USAGE
@@ -52,7 +54,7 @@ load_host() {
 item_row() {
     local note=
     is_available "$1" || note=" (not available here)"
-    printf '  %-16s %s%s\n' "$1" "$(item_title "$1")" "$note"
+    printf '  %-18s %s%s\n' "$1" "$(item_title "$1")" "$note"
 }
 
 # usage: list [NAME]
@@ -108,8 +110,8 @@ apply_module() (
 # usage: install_items ITEM...
 # Repositories first, then all packages at once, then the modules
 install_items() {
-    local item kind value package source app
-    local found=() packages=() remotes=() apps=() words=()
+    local item kind value package source exec app
+    local found=() packages=() remotes=() apps=() opts=() words=()
     for item in "$@"; do
         if ! is_available "$item"; then
             log_warn "$item: not available on $DISTRO $ARCH, skipped"
@@ -122,6 +124,7 @@ install_items() {
                 package) read -ra words <<<"$value" && packages+=("${words[@]}") ;;
                 flatpak) read -ra words <<<"$value" && apps+=("${words[@]}") ;;
                 remote) remotes+=("$value") ;;
+                appimage | tarball) opts+=("$item $kind $value") ;;
             esac
         done < <(item_entries "$item")
     done
@@ -131,6 +134,10 @@ install_items() {
     for value in "${remotes[@]}"; do
         read -r package source <<<"$value"
         remote_install "$package" "$source"
+    done
+    for value in "${opts[@]}"; do
+        read -r item kind source exec <<<"$value"
+        opt_install "$item" "$kind" "$source" "$exec"
     done
     if (( ${#apps[@]} )); then
         flatpak_install "${apps[@]}"

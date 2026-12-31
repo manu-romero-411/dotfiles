@@ -104,12 +104,17 @@ pkg_install() {
     as_root apt-get install "${missing[@]}"
 }
 
+# usage: github_assets OWNER/REPO [QUERY]
+# Download URLs of the latest release, or of the releases QUERY asks for
+github_assets() {
+    curl -fsSL "https://api.github.com/repos/$1/releases${2:-/latest}" |
+        sed -n 's/.*"browser_download_url": *"\([^"]*\)".*/\1/p'
+}
+
 # usage: github_asset_url OWNER/REPO SUFFIX_REGEX
 # URL of the matching file in the latest release
 github_asset_url() {
-    curl -fsSL "https://api.github.com/repos/$1/releases/latest" |
-        sed -n "s/.*\"browser_download_url\": *\"\([^\"]*$2\)\".*/\1/p" |
-        sed -n 1p
+    github_assets "$1" | grep -- "$2\$" | sed -n 1p
 }
 
 # usage: remote_install PACKAGE URL|github:OWNER/REPO

@@ -4,3 +4,10 @@ dnf: libreoffice libreoffice-langpack-es libreoffice-kf6 hunspell-es
 
 [onlyoffice] OnlyOffice
 flatpak: org.onlyoffice.desktopeditors
+
+[obsidian] Obsidian
+debian: libfuse2t64
+ubuntu: libfuse2t64
+fedora: fuse-libs
+appimage: github:obsidianmd/obsidian-releases
+userdata: ~/.config/obsidian

@@ -6,3 +6,11 @@ pkg: containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-p
 # Desktop has no repository: when it announces an update, install the new one
 deb[amd64]: docker-desktop https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb
 rpm[amd64]: docker-desktop https://desktop.docker.com/linux/main/amd64/docker-desktop-x86_64.rpm
+
+[jetbrains-toolbox] JetBrains Toolbox
+apt: libxi6 libxrender1 libxtst6 libfontconfig1 libgtk-3-bin libxcb-keysyms1 dbus-user-session mesa-utils
+dnf: libXi libXrender libXtst fontconfig gtk3 xcb-util-keysyms glx-utils
+# only the launcher lives in /opt: Toolbox keeps itself and the IDEs in your home
+tarball[amd64]: https://data.services.jetbrains.com/products/download?code=TBA&platform=linux bin/jetbrains-toolbox
+tarball[arm64]: https://data.services.jetbrains.com/products/download?code=TBA&platform=linuxARM64 bin/jetbrains-toolbox
+userdata: ~/.local/share/JetBrains ~/.local/share/applications/jetbrains-toolbox.desktop ~/.config/autostart/jetbrains-toolbox.desktop

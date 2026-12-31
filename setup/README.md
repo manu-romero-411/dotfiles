@@ -33,11 +33,33 @@ Add a section to a group file:
 
 Keys: `pkg`, `apt`, `dnf`, `debian`, `ubuntu`, `fedora`, `flatpak`, and `deb` or
 `rpm` for a downloadable package, written as `package URL` or
-`package github:OWNER/REPO` (latest release). `[amd64]` or `[arm64]` restricts a
-line to that architecture. Names of apps and groups must be unique.
+`package github:OWNER/REPO` (latest release). `appimage` and `tarball` are for
+apps in `/opt` (see below). `[amd64]` or `[arm64]` restricts a line to that
+architecture. Names of apps and groups must be unique.
 
 Downloadable packages are not upgraded by the package manager, and setup leaves
 them alone once installed.
+
+## Apps in /opt
+
+For apps without package or flatpak:
+
+    appimage: github:OWNER/REPO
+    tarball: URL path/to/executable/inside
+    userdata: ~/.config/example
+
+The app and its icon go to `/opt/NAME`, its command to `/usr/local/bin/NAME` and
+its menu entry to `/usr/local/share/applications`. `/opt/NAME/uninstall.sh`
+removes all of it. Nothing in your home is deleted; `userdata` lists what the
+uninstaller should mention. `/opt/NAME` belongs to root, so setup never upgrades
+it: run the uninstaller and setup again for that. Something already there that
+setup did not create is left alone.
+
+The icon is `icons/NAME.svg` when the repository has one, and the one shipped by
+the app otherwise.
+
+JetBrains Toolbox is a special case: it installs and updates itself and the IDEs
+in your home, so only its launcher is in `/opt`.
 
 ## Base
 
