@@ -1,8 +1,0 @@
-# Docker's own packages: they replace docker.io
-containerd.io
-docker-buildx-plugin
-docker-ce
-docker-ce-cli
-docker-compose-plugin
-# Desktop has no repository: when it announces an update, install the new .deb
-docker-desktop https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb

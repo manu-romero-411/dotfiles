@@ -1,0 +1,17 @@
+[firefox] Firefox release (from Mozilla on Debian and Ubuntu)
+apt: firefox firefox-l10n-es-es
+dnf: firefox
+
+[google-chrome] Google Chrome
+pkg: google-chrome-stable
+
+[brave] Brave
+pkg: brave-browser
+
+# The package is a small launcher: Discord then updates itself in $HOME
+[discord] Discord (use the web version on arm64)
+deb[amd64]: discord https://discord.com/api/download?platform=linux&format=deb
+rpm[amd64]: discord https://discord.com/api/download?platform=linux&format=rpm
+
+[telegram] Telegram
+flatpak: org.telegram.desktop

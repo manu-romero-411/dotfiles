@@ -1,10 +1,44 @@
 # shellcheck shell=bash
-# Everything that changes the system goes through here, so --dry-run and sudo
-# are handled in one place.
+# Everything that changes the system goes through here, so --dry-run, sudo and
+# the differences between distributions are handled in one place.
 
 DRY_RUN=${DRY_RUN:-0}
+OS_RELEASE=${OS_RELEASE:-/etc/os-release}
 APT_DIR=/etc/apt
+DNF_REPO_DIR=/etc/yum.repos.d
 FLATHUB_REPO=https://dl.flathub.org/repo/flathub.flatpakrepo
+
+# usage: os_value KEY
+os_value() {
+    # shellcheck source=/dev/null
+    (. "$OS_RELEASE" && echo "${!1:-}")
+}
+
+# Sets DISTRO (debian, ubuntu, fedora), PM, ARCH (amd64, arm64), CODENAME and
+# RELEASE. Anything but the reference distributions is refused.
+detect_system() {
+    local id
+    id=$(os_value ID)
+    CODENAME=$(os_value VERSION_CODENAME)
+    case $id in
+        debian) DISTRO=debian PM=apt ;;
+        ubuntu) DISTRO=ubuntu PM=apt ;;
+        linuxmint)
+            DISTRO=ubuntu PM=apt
+            CODENAME=$(os_value UBUNTU_CODENAME)
+            [[ -n $CODENAME ]] || die "unsupported distribution: LMDE"
+            ;;
+        fedora | fedora-asahi-remix) DISTRO=fedora PM=dnf ;;
+        *) die "unsupported distribution: $id (only Debian, Ubuntu, Mint and Fedora)" ;;
+    esac
+    # shellcheck disable=SC2034  # read by modules
+    RELEASE=$(os_value VERSION_ID)
+    case $(uname -m) in
+        x86_64) ARCH=amd64 ;;
+        aarch64) ARCH=arm64 ;;
+        *) die "unsupported architecture: $(uname -m)" ;;
+    esac
+}
 
 as_root() {
     if (( DRY_RUN )); then
@@ -27,10 +61,15 @@ write_root_file() {
 }
 
 pkg_installed() {
-    [[ $(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null) == installed ]]
+    case $PM in
+        apt) [[ $(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null) == installed ]] ;;
+        dnf) rpm -q "$1" &>/dev/null ;;
+    esac
 }
 
-apt_install() {
+# usage: pkg_install PACKAGE...
+# No -y: the package manager asks before installing or removing anything
+pkg_install() {
     local package
     local missing=()
     for package in "$@"; do
@@ -40,6 +79,13 @@ apt_install() {
         log_ok "packages: already installed"
         return 0
     fi
+
+    if [[ $PM == dnf ]]; then
+        log_info "installing: ${missing[*]}"
+        as_root dnf install --skip-unavailable "${missing[@]}"
+        return
+    fi
+
     as_root apt-get update
     if ! (( DRY_RUN )); then
         # one unknown name would make apt refuse the whole batch
@@ -55,41 +101,45 @@ apt_install() {
         missing=("${available[@]}")
     fi
     log_info "installing: ${missing[*]}"
-    # no -y: apt asks before installing dependencies or removing anything
     as_root apt-get install "${missing[@]}"
 }
 
-# usage: github_deb_url OWNER/REPO
-# URL of the .deb for this architecture in the latest release
-github_deb_url() {
-    local arch
-    arch=$(dpkg --print-architecture)
+# usage: github_asset_url OWNER/REPO SUFFIX_REGEX
+# URL of the matching file in the latest release
+github_asset_url() {
     curl -fsSL "https://api.github.com/repos/$1/releases/latest" |
-        sed -n "s/.*\"browser_download_url\": *\"\([^\"]*[-_]$arch\.deb\)\".*/\1/p" |
+        sed -n "s/.*\"browser_download_url\": *\"\([^\"]*$2\)\".*/\1/p" |
         sed -n 1p
 }
 
-# usage: deb_install PACKAGE URL|github:OWNER/REPO
-# For vendors that publish a .deb and no repository
-deb_install() {
-    local package=$1 url=$2 dir
+# usage: remote_install PACKAGE URL|github:OWNER/REPO
+# For vendors that publish a .deb or .rpm and no repository
+remote_install() {
+    local package=$1 source=$2 url=$2 format suffix dir
     if pkg_installed "$package"; then
         log_ok "$package: already installed"
         return 0
     fi
     if (( DRY_RUN )); then
-        log_info "[dry-run] download $url and install $package"
+        log_info "[dry-run] download $source and install $package"
         return 0
     fi
-    apt_install ca-certificates curl
-    if [[ $url == github:* ]]; then
-        url=$(github_deb_url "${url#github:}") || die "cannot query $2"
-        [[ -n $url ]] || die "no .deb for this architecture in $2"
+    pkg_install ca-certificates curl
+    case $PM in
+        apt) format=deb suffix="[-_]$ARCH\.deb" ;;
+        dnf) format=rpm suffix="[-_]$(uname -m)\.rpm" ;;
+    esac
+    if [[ $source == github:* ]]; then
+        url=$(github_asset_url "${source#github:}" "$suffix") || die "cannot query $source"
+        [[ -n $url ]] || die "nothing for this architecture in $source"
     fi
     dir=$(mktemp -d)
     chmod 755 "$dir" # apt reads the file as its own user
-    curl -fsSL "$url" -o "$dir/$package.deb" || die "cannot download $url"
-    as_root apt-get install "$dir/$package.deb"
+    curl -fsSL "$url" -o "$dir/$package.$format" || die "cannot download $url"
+    case $PM in
+        apt) as_root apt-get install "$dir/$package.$format" ;;
+        dnf) as_root dnf install "$dir/$package.$format" ;;
+    esac
     rm -rf "$dir"
 }
 
@@ -98,7 +148,7 @@ deb_install() {
 flatpak_install() {
     local app
     local missing=()
-    pkg_installed flatpak || apt_install flatpak
+    pkg_installed flatpak || pkg_install flatpak
     for app in "$@"; do
         flatpak info "$app" &>/dev/null || missing+=("$app")
     done
@@ -135,6 +185,11 @@ flatpak_allow() {
 # two entries for one URI with different keys break apt.
 repo_configured() {
     local dir=$APT_DIR/sources.list.d
+    if [[ $PM == dnf ]]; then
+        [[ -e $DNF_REPO_DIR/$1.repo ]] ||
+            grep -qsF "//$2" "$DNF_REPO_DIR"/*.repo
+        return
+    fi
     [[ -e $dir/$1.list || -e $dir/$1.sources ]] ||
         grep -qsE "^[^#]*//$2/?([[:space:]]|$)" "$APT_DIR/sources.list" "$dir"/*.{list,sources}
 }
@@ -157,28 +212,37 @@ install_key() {
     rm -f "$tmp"
 }
 
-# usage: add_repo FILE.sources
-# The file is installed as it is, with @CODENAME@ replaced by the Debian
-# release. Its "# Key:" line says where the Signed-By keyring comes from. A
-# FILE.pref next to it is installed as the apt pinning of the repository.
+# usage: add_repo NAME
+# Third-party repository of an app, if repos/ has one for this package manager.
+# apt: repos/NAME.sources, with @DISTRO@ and @CODENAME@ replaced; its "# Key:"
+# line says where the Signed-By keyring comes from, and NAME.pref is its pinning.
+# dnf: repos/NAME.repo, installed as it is.
 add_repo() {
-    local file=$1 name content key_url keyring uri codename
-    name=$(basename "$file" .sources)
-    codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
-    content=$(sed "s/@CODENAME@/$codename/" "$file")
-    key_url=$(sed -n 's/^# Key: *//p' <<<"$content")
-    keyring=$(sed -n 's/^Signed-By: *//p' <<<"$content")
-    uri=$(sed -n 's|^URIs: *[a-z]*://||p' <<<"$content")
+    local name=$1 file content uri key_url keyring
+    case $PM in
+        apt) file=$SETUP_DIR/repos/$name.sources ;;
+        dnf) file=$SETUP_DIR/repos/$name.repo ;;
+    esac
+    [[ -f $file ]] || return 0
+    content=$(sed -e "s/@DISTRO@/$DISTRO/g" -e "s/@CODENAME@/$CODENAME/g" "$file")
+    uri=$(sed -n -e 's|^URIs: *[a-z]*://||p' -e 's|^baseurl=[a-z]*://||p' <<<"$content")
     uri=${uri%/}
-    [[ -n $key_url && -n $keyring && -n $uri ]] ||
-        die "$file: '# Key:', 'URIs:' and 'Signed-By:' are required"
+    [[ -n $uri ]] || die "$file: no repository URL"
 
     if repo_configured "$name" "$uri"; then
         log_ok "repository $name: already configured"
         return 0
     fi
     log_info "adding repository: $name"
-    apt_install ca-certificates curl gpg
+    if [[ $PM == dnf ]]; then
+        write_root_file "$DNF_REPO_DIR/$name.repo" "$content"
+        return 0
+    fi
+
+    key_url=$(sed -n 's/^# Key: *//p' <<<"$content")
+    keyring=$(sed -n 's/^Signed-By: *//p' <<<"$content")
+    [[ -n $key_url && -n $keyring ]] || die "$file: '# Key:' and 'Signed-By:' are required"
+    pkg_install ca-certificates curl gpg
     install_key "$key_url" "$keyring"
     if [[ -f ${file%.sources}.pref ]]; then
         write_root_file "$APT_DIR/preferences.d/$name" "$(<"${file%.sources}.pref")"

@@ -8,96 +8,85 @@ SETUP_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SETUP_DIR/lib/log.sh"
 # shellcheck source=lib/system.sh
 source "$SETUP_DIR/lib/system.sh"
+# shellcheck source=lib/items.sh
+source "$SETUP_DIR/lib/items.sh"
 
 usage() {
     cat <<USAGE
 Usage: setup [--dry-run] [--host NAME] all|name...
+       setup [--host NAME] list [name]
 
-  all          install the lists and apply the modules of the host
-  name...      only those lists and modules
+  all           everything in hosts/NAME.conf
+  name...       groups or apps, as shown by list
+  list          groups with their apps, and the known machines
+  list NAME     one group, machine or app in detail
 
-  --dry-run    show what would be done, change nothing
-  --host NAME  use hosts/NAME.conf (default: this hostname)
-  -h, --help   show this help
+  --dry-run     show what would be done, change nothing
+  --host NAME   use hosts/NAME.conf (default: this hostname)
+  -h, --help    show this help
 
+Base repositories and fonts are checked before installing anything.
 LOG_LEVEL can be debug, info (default), warn or error.
-
-Lists:   $(names lists apt flatpak)
-Modules: $(names modules sh)
 USAGE
 }
 
-# usage: names DIRECTORY EXTENSION...
-names() {
-    local ext file
-    for ext in "${@:2}"; do
-        for file in "$SETUP_DIR/$1"/*."$ext"; do
-            basename "$file" ".$ext"
+host_names() {
+    local file
+    for file in "$SETUP_DIR"/hosts/*.conf; do
+        basename "$file" .conf
+    done
+}
+
+# usage: load_host NAME
+# Defaults, then the values of the machine if it has a file
+load_host() {
+    ITEMS=()
+    FLATPAK_FILESYSTEMS=(home)
+    local conf="$SETUP_DIR/hosts/$1.conf"
+    [[ -f $conf ]] || return 1
+    # shellcheck source=/dev/null
+    source "$conf"
+}
+
+# usage: item_row ITEM
+item_row() {
+    local note=
+    is_available "$1" || note=" (not available here)"
+    printf '  %-16s %s%s\n' "$1" "$(item_title "$1")" "$note"
+}
+
+# usage: list [NAME]
+list() {
+    local name=${1:-} item
+    if [[ -z $name ]]; then
+        for name in $(group_names); do
+            printf '%-12s %s\n' "$name" "$(group_items "$name" | paste -sd' ')"
         done
-    done | sort -u | paste -sd' '
-}
-
-# usage: is_list NAME
-is_list() {
-    [[ -f $SETUP_DIR/lists/$1.apt || -f $SETUP_DIR/lists/$1.flatpak ]]
-}
-
-# usage: list_lines FILE
-# Its lines without comments and blank lines
-list_lines() {
-    sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$1"
-}
-
-# usage: install_lists NAME...
-install_lists() {
-    local name file repo package url app i
-    local packages=() debs=() urls=() apps=()
-    for name in "$@"; do
-        is_list "$name" || die "unknown list: $name"
-        repo="$SETUP_DIR/repos/$name.sources"
-        [[ ! -f $repo ]] || add_repo "$repo"
-
-        file="$SETUP_DIR/lists/$name.apt"
-        if [[ -f $file ]]; then
-            # "package" or "package URL_of_its_deb" per line
-            while read -r package url; do
-                if [[ -n $url ]]; then
-                    debs+=("$package")
-                    urls+=("$url")
-                else
-                    packages+=("$package")
-                fi
-            done < <(list_lines "$file")
-        fi
-
-        file="$SETUP_DIR/lists/$name.flatpak"
-        if [[ -f $file ]]; then
-            while read -r app; do
-                apps+=("$app")
-            done < <(list_lines "$file")
-        fi
-    done
-    (( ${#packages[@]} == 0 )) || apt_install "${packages[@]}"
-    # after the rest, which may be their dependencies
-    for i in "${!debs[@]}"; do
-        deb_install "${debs[i]}" "${urls[i]}"
-    done
-
-    (( ${#apps[@]} == 0 )) && return 0
-    flatpak_install "${apps[@]}"
-    # every time, so a change in the host file reaches what is already installed
-    for app in "${apps[@]}"; do
-        flatpak_allow "$app" "${FLATPAK_FILESYSTEMS[@]}"
-    done
+        printf '\nMachines: %s\n' "$(host_names | paste -sd' ')"
+    elif is_group "$name"; then
+        for item in $(group_items "$name"); do
+            item_row "$item"
+        done
+    elif is_item "$name"; then
+        item_row "$name"
+        item_entries "$name" | sed 's/^/    /'
+        [[ ! -f $SETUP_DIR/modules/$name.sh ]] || echo "    module modules/$name.sh"
+    elif load_host "$name"; then
+        echo "base (always): $(group_items base | paste -sd' ')"
+        (( ${#ITEMS[@]} )) || return 0
+        for item in $(expand_names "${ITEMS[@]}"); do
+            item_row "$item"
+        done
+    else
+        die "unknown group, app or machine: $name"
+    fi
 }
 
 apply_module() (
     # Runs in a subshell, so one module's functions and variables never leak
     name=$1
-    file="$SETUP_DIR/modules/$name.sh"
-    [[ -f $file ]] || die "unknown module: $name"
     # shellcheck source=/dev/null
-    source "$file"
+    source "$SETUP_DIR/modules/$name.sh"
     declare -F module_check module_apply >/dev/null ||
         die "$name: a module needs module_check and module_apply"
 
@@ -106,27 +95,58 @@ apply_module() (
     else
         log_info "$name: applying"
         module_apply
-        (( DRY_RUN )) || log_ok "$name: done"
+        if (( DRY_RUN )); then
+            return 0
+        elif module_check; then
+            log_ok "$name: done"
+        else
+            log_warn "$name: incomplete, run setup again"
+        fi
     fi
 )
 
-# A name can be a list, a module or both (packages first, then their setup)
-apply_name() {
-    local name=$1 found=0
-    if is_list "$name"; then
-        install_lists "$name"
-        found=1
+# usage: install_items ITEM...
+# Repositories first, then all packages at once, then the modules
+install_items() {
+    local item kind value package source app
+    local found=() packages=() remotes=() apps=() words=()
+    for item in "$@"; do
+        if ! is_available "$item"; then
+            log_warn "$item: not available on $DISTRO $ARCH, skipped"
+            continue
+        fi
+        found+=("$item")
+        add_repo "$item"
+        while read -r kind value; do
+            case $kind in
+                package) read -ra words <<<"$value" && packages+=("${words[@]}") ;;
+                flatpak) read -ra words <<<"$value" && apps+=("${words[@]}") ;;
+                remote) remotes+=("$value") ;;
+            esac
+        done < <(item_entries "$item")
+    done
+
+    (( ${#packages[@]} == 0 )) || pkg_install "${packages[@]}"
+    # after the packages, which may be their dependencies
+    for value in "${remotes[@]}"; do
+        read -r package source <<<"$value"
+        remote_install "$package" "$source"
+    done
+    if (( ${#apps[@]} )); then
+        flatpak_install "${apps[@]}"
+        # every time, so a change in the host file reaches what is installed
+        for app in "${apps[@]}"; do
+            flatpak_allow "$app" "${FLATPAK_FILESYSTEMS[@]}"
+        done
     fi
-    if [[ -f $SETUP_DIR/modules/$name.sh ]]; then
-        apply_module "$name"
-        found=1
-    fi
-    (( found )) || die "unknown list or module: $name"
+    for item in "${found[@]}"; do
+        [[ ! -f $SETUP_DIR/modules/$item.sh ]] || apply_module "$item"
+    done
 }
 
 main() {
-    local host=${HOSTNAME%%.*} name
-    local requested=()
+    local host=${HOSTNAME%%.*} item expanded
+    local args=()
 
     while (( $# )); do
         case $1 in
@@ -141,38 +161,41 @@ main() {
                 return 0
                 ;;
             -*) die "unknown option: $1" ;;
-            *) requested+=("$1") ;;
+            *) args+=("$1") ;;
         esac
         shift
     done
 
-    if (( ${#requested[@]} == 0 )); then
+    if (( ${#args[@]} == 0 )); then
         usage
+        return 0
+    fi
+
+    detect_system
+
+    if [[ ${args[0]} == list ]]; then
+        (( ${#args[@]} <= 2 )) || die "list takes one name"
+        list "${args[1]:-}"
         return 0
     fi
 
     (( EUID != 0 )) || die "run as your user: sudo is used only where needed"
 
-    local conf="$SETUP_DIR/hosts/$host.conf"
-    [[ -f $conf ]] || die "no configuration for host '$host' ($conf)"
-    LISTS=()
-    MODULES=()
-    FLATPAK_FILESYSTEMS=(home)
-    # shellcheck source=/dev/null
-    source "$conf"
-
-    if [[ ${requested[*]} != all ]]; then
-        for name in "${requested[@]}"; do
-            apply_name "$name"
-        done
-        return 0
+    if [[ ${args[*]} == all ]]; then
+        load_host "$host" || die "no configuration for host '$host' (hosts/$host.conf)"
+        args=("${ITEMS[@]}")
+    else
+        load_host "$host" || log_debug "no configuration for host '$host'"
     fi
 
-    (( ${#LISTS[@]} == 0 )) || install_lists "${LISTS[@]}"
-    (( ${#MODULES[@]} == 0 )) && return 0
-    for name in "${MODULES[@]}"; do
-        apply_module "$name"
+    # expanded first, so a wrong name stops everything before any change
+    expanded=$(expand_names base "${args[@]}" | awk '!seen[$0]++') || return 1
+    # base goes one by one: what comes next depends on it
+    for item in $(group_items base); do
+        install_items "$item"
     done
+    mapfile -t args < <(grep -vxF "$(group_items base)" <<<"$expanded")
+    (( ${#args[@]} == 0 )) || install_items "${args[@]}"
 }
 
 main "$@"

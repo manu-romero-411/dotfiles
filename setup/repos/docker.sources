@@ -1,6 +1,6 @@
-# Key: https://download.docker.com/linux/debian/gpg
+# Key: https://download.docker.com/linux/@DISTRO@/gpg
 Types: deb
-URIs: https://download.docker.com/linux/debian
+URIs: https://download.docker.com/linux/@DISTRO@
 Suites: @CODENAME@
 Components: stable
 Architectures: amd64 arm64

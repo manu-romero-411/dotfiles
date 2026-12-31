@@ -1,0 +1,9 @@
+# Applied before anything else, on every machine. Order matters.
+
+[repos] Distribution repositories
+# modules/repos.sh
+
+[fonts] Microsoft core fonts, plus Carlito and Caladea (Calibri and Cambria)
+apt: ttf-mscorefonts-installer fonts-crosextra-carlito fonts-crosextra-caladea
+# Fedora has no package for Microsoft's fonts: modules/fonts.sh downloads them
+fedora: cabextract curl fontconfig google-carlito-fonts google-crosextra-caladea-fonts

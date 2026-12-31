@@ -1,0 +1,9 @@
+[archivers] Compressors and extractors
+pkg: 7zip arj brotli bzip2 cabextract lhasa lz4 lzip lzop ncompress unar unzip zip zstd
+apt: xz-utils
+dnf: xz
+
+[codecs] Proprietary and patent-encumbered codecs
+debian: libavcodec-extra gstreamer1.0-libav gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly
+ubuntu: ubuntu-restricted-extras ubuntu-restricted-addons
+fedora: gstreamer1-plugin-libav gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly

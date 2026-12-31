@@ -1,0 +1,17 @@
+[vlc] VLC
+pkg: vlc
+
+[audacious] Audacious music player
+pkg: audacious audacious-plugins
+
+[audacity] Audacity audio editor
+pkg: audacity
+
+[kdenlive] Kdenlive video editor
+pkg: kdenlive
+
+[soundconverter] Sound Converter
+pkg: soundconverter
+
+[spotify] Spotify (use the web version on arm64)
+flatpak[amd64]: com.spotify.Client

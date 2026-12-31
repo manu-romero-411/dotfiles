@@ -2,36 +2,66 @@
 
 System-level installers and tweaks. `$HOME` stays with chezmoi.
 
-    ./setup/setup                 # help, with the available names
+    ./setup/setup                 # help
+    ./setup/setup list            # groups, apps and machines
+    ./setup/setup list games      # one group (or one app, or one machine)
     ./setup/setup --dry-run all   # show what would change
-    ./setup/setup all             # apply this host's lists and modules
-    ./setup/setup vscode sysctl   # only these lists and modules
+    ./setup/setup all             # everything for this machine
+    ./setup/setup vscode office   # only these apps or groups
 
-Run it as your user; it calls `sudo` when needed. Debian only for now.
-`LOG_LEVEL` can be `debug`, `info`, `warn` or `error`.
+Run it as your user; it calls `sudo` when needed. It works on Debian stable,
+Ubuntu, Linux Mint and Fedora (including Asahi), on amd64 and arm64, and refuses
+to run anywhere else. `LOG_LEVEL` can be `debug`, `info`, `warn` or `error`.
 
 ## Layout
 
-- `hosts/NAME.conf`: lists, modules and values for one machine.
-- `lists/NAME.apt`: one package per line, `#` for comments. A package that only
-  exists as a downloadable `.deb` is written as `package URL`, or as
-  `package github:OWNER/REPO` to take it from the latest release. These are not
-  upgraded by apt, and setup leaves them alone once installed.
-- `lists/NAME.flatpak`: one Flathub application ID per line.
-- `repos/NAME.sources`: third-party apt repository that the list `NAME` needs.
-- `modules/NAME.sh`: one thing that needs more than `apt install`.
-- `lib/`: logging and every operation that changes the system.
+- `groups/GROUP.list`: the apps of one group and how to install each one.
+- `hosts/NAME.conf`: what one machine gets, and its values.
+- `repos/APP.sources` / `APP.repo`: third-party apt or dnf repository of an app.
+- `modules/APP.sh`: what an app needs beyond installing packages.
+- `lib/`: logging, reading the groups and every operation on the system.
+
+## Adding an app
+
+Add a section to a group file:
+
+    [name] Title shown by list
+    pkg: same-package-everywhere
+    apt: debian-and-ubuntu-package
+    fedora: fedora-only-package
+    flatpak[amd64]: org.example.App
+
+Keys: `pkg`, `apt`, `dnf`, `debian`, `ubuntu`, `fedora`, `flatpak`, and `deb` or
+`rpm` for a downloadable package, written as `package URL` or
+`package github:OWNER/REPO` (latest release). `[amd64]` or `[arm64]` restricts a
+line to that architecture. Names of apps and groups must be unique.
+
+Downloadable packages are not upgraded by the package manager, and setup leaves
+them alone once installed.
+
+## Base
+
+The `base` group is checked before installing anything:
+
+- Debian: `main contrib non-free non-free-firmware`, updates, security and
+  backports in `debian.sources`; other entries for the same repositories are
+  disabled, keeping a `.bak` copy. `DEBIAN_MIRROR` and `DEBIAN_SECURITY_MIRROR`
+  in the host file change the mirrors.
+- Ubuntu: `universe multiverse restricted` and backports.
+- Fedora: RPM Fusion.
+- i386 on Debian, Ubuntu and Mint when the machine is amd64.
+- Microsoft core fonts, Carlito and Caladea.
 
 ## Third-party repositories
 
-`repos/NAME.sources` is a regular deb822 file with two additions: a `# Key:`
+`repos/APP.sources` is a regular deb822 file with a few additions: a `# Key:`
 line with the URL of the signing key, saved to the `Signed-By` path, and
-`@CODENAME@` for the Debian release. An optional `repos/NAME.pref` holds its apt
-pinning. A repository that is already configured on the machine, under any file
-name, is left alone.
+`@DISTRO@` and `@CODENAME@` placeholders. An optional `repos/APP.pref` holds its
+apt pinning. `repos/APP.repo` is a regular dnf file. A repository that is already
+configured, under any file name, is left alone.
 
-apt runs without `-y`: it asks before installing dependencies or removing
-anything.
+The package manager runs without `-y`: it asks before installing dependencies or
+removing anything.
 
 ## Flatpak permissions
 
@@ -42,7 +72,8 @@ one does not revoke it: use `flatpak override --user --reset APP` for that.
 
 ## Writing a module
 
-Define `module_check` (succeeds when there is nothing to do) and
-`module_apply`. Change the system only through the helpers in `lib/system.sh`,
-so `--dry-run` keeps working. Values that differ between machines belong in the
-host file, not in the module.
+Name it after the app and define `module_check` (succeeds when there is nothing
+to do) and `module_apply`. Modules run after the packages, can tell systems apart
+with `$DISTRO` and `$ARCH`, and change the system only through the helpers in
+`lib/system.sh`, so `--dry-run` keeps working. Values that differ between
+machines belong in the host file, not in the module.

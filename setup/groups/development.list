@@ -1,0 +1,8 @@
+[vscode] Visual Studio Code
+pkg: code
+
+[docker] Docker Engine, plus Docker Desktop on amd64
+pkg: containerd.io docker-buildx-plugin docker-ce docker-ce-cli docker-compose-plugin
+# Desktop has no repository: when it announces an update, install the new one
+deb[amd64]: docker-desktop https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb
+rpm[amd64]: docker-desktop https://desktop.docker.com/linux/main/amd64/docker-desktop-x86_64.rpm

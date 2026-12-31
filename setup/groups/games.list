@@ -1,0 +1,17 @@
+[steam] Steam
+debian[amd64]: steam-installer
+ubuntu[amd64]: steam-installer
+# on Fedora Asahi this is a wrapper that runs the x86 client emulated
+fedora: steam
+
+[lutris] Lutris
+pkg[amd64]: lutris
+
+# Not upgraded by the package manager: see README
+[heroic] Heroic Games Launcher
+deb: heroic github:Heroic-Games-Launcher/HeroicGamesLauncher
+rpm: heroic github:Heroic-Games-Launcher/HeroicGamesLauncher
+
+[gnome-games] GNOME board and puzzle games
+apt: gnome-games
+dnf: aisleriot gnome-chess gnome-mahjongg gnome-mines gnome-sudoku quadrapassel
