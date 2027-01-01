@@ -15,7 +15,7 @@ source "$SETUP_DIR/lib/opt.sh"
 
 usage() {
     cat <<USAGE
-Usage: setup [--dry-run] [--host NAME] all|name...
+Usage: setup [--dry-run] [--ask] [--host NAME] all|name...
        setup [--host NAME] list [name]
 
   all           the target of this distribution and everything in hosts/NAME.conf
@@ -24,6 +24,7 @@ Usage: setup [--dry-run] [--host NAME] all|name...
   list NAME     one target, machine or component in detail
 
   --dry-run     show what would be done, change nothing
+  --ask         stop at every question, instead of answering yes to them
   --host NAME   use hosts/NAME.conf (default: this hostname)
   -h, --help    show this help
 
@@ -57,7 +58,10 @@ load_host() {
     WAYDROID_ARM=
     WAYDROID_MICROG=true
     WAYDROID_APPS=(com.aurora.store)
-    WAYDROID_REVIEW=true WAYDROID_PROVENANCE=true WAYDROID_TIMEOUT=180
+    WAYDROID_PROVENANCE=true WAYDROID_TIMEOUT=180
+    # reading the third-party installers is one more question
+    WAYDROID_REVIEW=true
+    (( ! ASSUME_YES )) || WAYDROID_REVIEW=false
     KERNEL_PARAMS=() ETHERNET_RELOAD_MODULE=
     ONLY=()
     local conf="$SETUP_DIR/hosts/$1.conf"
@@ -192,6 +196,7 @@ main() {
     while (( $# )); do
         case $1 in
             --dry-run) DRY_RUN=1 ;;
+            --ask) ASSUME_YES=0 ;;
             --host)
                 [[ -n ${2:-} ]] || die "--host needs a name"
                 host=$2
@@ -234,6 +239,8 @@ main() {
     mapfile -t first < <(prerequisites)
     # expanded before installing, so a wrong name stops everything early
     expanded=$(expand_names "${first[@]}" "${args[@]}" | awk '!seen[$0]++') || return 1
+    keep_sudo
+    preseed_debconf
     # the prerequisites go one by one: what comes next depends on them
     for item in "${first[@]}"; do
         install_items "$item"

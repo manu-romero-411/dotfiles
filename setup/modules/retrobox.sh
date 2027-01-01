@@ -19,12 +19,17 @@ installed() {
 module_check() { installed && opt_has_uninstaller "$name"; }
 
 module_apply() {
+    local options=("${RETROBOX_OPTIONS[@]}")
+    # its only question with --user: udev rules, input group and MangoHud
+    if (( ASSUME_YES )) && [[ " ${options[*]} " == *" --user "* ]]; then
+        options+=(--system-setup)
+    fi
     if ! installed; then
         pkg_install ca-certificates curl
         if (( DRY_RUN )); then
-            log_info "[dry-run] run $url ${RETROBOX_OPTIONS[*]}"
+            log_info "[dry-run] run $url ${options[*]}"
         else
-            curl -fsSL "$url" | bash -s -- "${RETROBOX_OPTIONS[@]}"
+            curl -fsSL "$url" | bash -s -- "${options[@]}"
         fi
     fi
     save_uninstaller "$name" <<SCRIPT

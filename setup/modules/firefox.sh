@@ -9,6 +9,6 @@ firefox_is_snap() {
 module_check() { [[ $DISTRO != ubuntu ]] || ! firefox_is_snap; }
 
 module_apply() {
-    as_root apt-get install --allow-downgrades firefox
+    apt_get install --allow-downgrades firefox
     log_warn "move your profile out of the snap, then: sudo snap remove firefox"
 }

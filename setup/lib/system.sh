@@ -3,6 +3,9 @@
 # the differences between distributions are handled in one place.
 
 DRY_RUN=${DRY_RUN:-0}
+# Answer yes to the package managers and to setup's own questions. setup --ask,
+# or ASSUME_YES=0, brings the questions back.
+ASSUME_YES=${ASSUME_YES:-1}
 OS_RELEASE=${OS_RELEASE:-/etc/os-release}
 APT_DIR=/etc/apt
 DNF_REPO_DIR=/etc/yum.repos.d
@@ -59,6 +62,49 @@ write_root_file() {
     printf '%s\n' "$content" | as_root tee "$path" >/dev/null
 }
 
+# usage: apt_get ARGUMENT...
+# Without questions, changed configuration files are kept, and apt stops rather
+# than remove a package: that one is for you to see, with --ask.
+apt_get() {
+    if (( ! ASSUME_YES )); then
+        as_root apt-get "$@"
+        return
+    fi
+    as_root env DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none \
+        apt-get -y --no-remove \
+        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+        "$@" && return
+    log_error "apt failed. If it had to remove packages, run setup again with --ask"
+    return 1
+}
+
+# usage: dnf_run ARGUMENT...
+dnf_run() {
+    local yes=()
+    (( ! ASSUME_YES )) || yes=(-y)
+    as_root dnf "${yes[@]}" "$@"
+}
+
+# Answers debconf.conf before apt gets to ask
+preseed_debconf() {
+    (( ASSUME_YES )) && [[ $PM == apt ]] || return 0
+    as_root debconf-set-selections "$SETUP_DIR/debconf.conf"
+}
+
+# Asks for the sudo password once and keeps it fresh until setup ends, so a long
+# build does not stop to ask again
+keep_sudo() {
+    (( ASSUME_YES && ! DRY_RUN )) || return 0
+    sudo -v
+    # no output of its own: it would hold open a pipe that setup writes to
+    while kill -0 $$ 2>/dev/null; do
+        sudo -n -v || break
+        sleep 60
+    done >/dev/null 2>&1 &
+    # shellcheck disable=SC2064  # expanded now: the loop of this run
+    trap "kill $! 2>/dev/null || true" EXIT
+}
+
 # usage: pkg_installed PACKAGE[:ARCH]
 pkg_installed() {
     local arch=$ARCH
@@ -72,7 +118,6 @@ pkg_installed() {
 }
 
 # usage: pkg_install PACKAGE...
-# No -y: the package manager asks before installing or removing anything
 pkg_install() {
     local package
     local missing=()
@@ -86,7 +131,7 @@ pkg_install() {
 
     if [[ $PM == dnf ]]; then
         log_info "installing: ${missing[*]}"
-        as_root dnf install --skip-unavailable "${missing[@]}"
+        dnf_run install --skip-unavailable "${missing[@]}"
         return
     fi
 
@@ -105,7 +150,7 @@ pkg_install() {
         missing=("${available[@]}")
     fi
     log_info "installing: ${missing[*]}"
-    as_root apt-get install "${missing[@]}"
+    apt_get install "${missing[@]}"
 }
 
 # usage: backports_install PACKAGE...
@@ -139,7 +184,7 @@ backports_install() {
         wanted=("${available[@]}")
     fi
     log_info "installing from $suite: ${wanted[*]}"
-    as_root apt-get install -t "$suite" "${wanted[@]}"
+    apt_get install -t "$suite" "${wanted[@]}"
 }
 
 i386_ready() {
@@ -192,8 +237,8 @@ remote_install() {
         die "cannot download $url"
     fi
     case $PM in
-        apt) as_root apt-get install "$dir/$package.$format" || status=$? ;;
-        dnf) as_root dnf install "$dir/$package.$format" || status=$? ;;
+        apt) apt_get install "$dir/$package.$format" || status=$? ;;
+        dnf) dnf_run install "$dir/$package.$format" || status=$? ;;
     esac
     # also when the install failed, so the download does not stay behind
     rm -rf "$dir"
@@ -204,7 +249,8 @@ remote_install() {
 # From Flathub, system-wide
 flatpak_install() {
     local app
-    local missing=()
+    local missing=() yes=()
+    (( ! ASSUME_YES )) || yes=(-y)
     pkg_installed flatpak || pkg_install flatpak
     for app in "$@"; do
         flatpak info "$app" &>/dev/null || missing+=("$app")
@@ -215,7 +261,7 @@ flatpak_install() {
     fi
     as_root flatpak remote-add --if-not-exists flathub "$FLATHUB_REPO"
     log_info "installing: ${missing[*]}"
-    as_root flatpak install flathub "${missing[@]}"
+    as_root flatpak install "${yes[@]}" flathub "${missing[@]}"
 }
 
 # usage: flatpak_allow APP [PATH...]

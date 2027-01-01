@@ -134,15 +134,26 @@ apt pinning. `repos/APP.DISTRO.sources` is for a repository that only exists for
 that distribution. `repos/APP.repo` is a regular dnf file. A repository that is already
 configured, under any file name, is left alone.
 
-The package manager runs without `-y`: it asks before installing dependencies or
-removing anything.
-
 ## Flatpak permissions
 
 Every flatpak installed by setup gets access to the paths in the
 `FLATPAK_FILESYSTEMS` variable of the host file (only the home directory by
 default), as a user override. Running setup again adds new paths, but removing
 one does not revoke it: use `flatpak override --user --reset APP` for that.
+
+## Questions
+
+setup does not stop to ask. It answers yes to apt, dnf and flatpak, answers the
+packages that ask with `debconf.conf` (which accepts the license of the
+Microsoft fonts), skips the review of third-party installers, lets Retrobox set
+up the system (udev rules, `input` group, MangoHud) and asks for the `sudo`
+password only once.
+
+`--ask` (or `ASSUME_YES=0`) brings every question back. Without it, apt keeps the
+configuration files that you changed, and stops rather than remove a package: run
+that again with `--ask` to see what it wants to remove.
+
+The `uninstall.sh` scripts still ask before deleting your data.
 
 ## Machine values
 
@@ -160,7 +171,7 @@ Set in the host file; a module with no value does nothing.
 | `WAYDROID_ARM` | `waydroid-nvidia` | ARM translation, with [waydroid_script](https://github.com/casualsnek/waydroid_script): `libndk`, `libhoudini`, or `none` to remove it (empty: left as it is) |
 | `WAYDROID_MICROG` | `waydroid-nvidia` | install microG (`true`) |
 | `WAYDROID_APPS` | `waydroid-nvidia` | F-Droid packages to install (Aurora Store) |
-| `WAYDROID_REVIEW` | `waydroid-nvidia` | read the upstream installer and waydroid_script before they run as root (`true`) |
+| `WAYDROID_REVIEW` | `waydroid-nvidia` | read the upstream installer and waydroid_script before they run as root (`false`, `true` with `--ask`) |
 | `WAYDROID_PROVENANCE` | `waydroid-nvidia` | ask for `gh auth login`, to check who built the release (`true`) |
 | `WAYDROID_TIMEOUT` | `waydroid-nvidia` | seconds to wait for Android (`180`) |
 

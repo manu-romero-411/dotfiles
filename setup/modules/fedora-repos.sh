@@ -7,7 +7,7 @@ module_check() {
 
 module_apply() {
     local fusion=https://mirrors.rpmfusion.org
-    as_root dnf install \
+    dnf_run install \
         "$fusion/free/fedora/rpmfusion-free-release-$RELEASE.noarch.rpm" \
         "$fusion/nonfree/fedora/rpmfusion-nonfree-release-$RELEASE.noarch.rpm"
 }

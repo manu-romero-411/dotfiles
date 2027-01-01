@@ -5,7 +5,7 @@ module_check() { [[ $DISTRO != fedora ]] || pkg_installed ffmpeg; }
 
 module_apply() {
     if pkg_installed ffmpeg-free; then
-        as_root dnf swap ffmpeg-free ffmpeg --allowerasing
+        dnf_run swap ffmpeg-free ffmpeg --allowerasing
     else
         pkg_install ffmpeg
     fi
