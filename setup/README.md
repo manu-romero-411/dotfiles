@@ -157,9 +157,10 @@ Set in the host file; a module with no value does nothing.
 | `WAYDROID_INSTALLER_OPTIONS` | `waydroid-nvidia` | options of the upstream installer, such as `--tag v0.4.0` (none) |
 | `WAYDROID_OPTIONS` | `waydroid-nvidia` | options of `waydroid-nvidia-setup` (`-s VANILLA --mode nvidia-prolapse`) |
 | `WAYDROID_PROPS` | `waydroid-nvidia` | Waydroid properties, as `name=value` |
+| `WAYDROID_ARM` | `waydroid-nvidia` | ARM translation, with [waydroid_script](https://github.com/casualsnek/waydroid_script): `libndk`, `libhoudini`, or `none` to remove it (empty: left as it is) |
 | `WAYDROID_MICROG` | `waydroid-nvidia` | install microG (`true`) |
 | `WAYDROID_APPS` | `waydroid-nvidia` | F-Droid packages to install (Aurora Store) |
-| `WAYDROID_REVIEW` | `waydroid-nvidia` | read the upstream installer before it runs as root (`true`) |
+| `WAYDROID_REVIEW` | `waydroid-nvidia` | read the upstream installer and waydroid_script before they run as root (`true`) |
 | `WAYDROID_PROVENANCE` | `waydroid-nvidia` | ask for `gh auth login`, to check who built the release (`true`) |
 | `WAYDROID_TIMEOUT` | `waydroid-nvidia` | seconds to wait for Android (`180`) |
 

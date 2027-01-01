@@ -1,13 +1,15 @@
 # shellcheck shell=bash
-# Waydroid accelerated on NVIDIA (github.com/Shiro836/waydroid-nvidia), then
-# microG and apps from F-Droid. The WAYDROID_* values of the machine file set it
-# up, and the Android part needs a Wayland session.
+# Waydroid accelerated on NVIDIA (github.com/Shiro836/waydroid-nvidia), then ARM
+# translation, microG and apps from F-Droid. The WAYDROID_* values of the machine
+# file set it up, and the Android part needs a Wayland session.
 # Waydroid does not start after a driver update until its setup runs again:
 # running this again does it. To upgrade, run /opt/waydroid-nvidia/uninstall.sh
 # and then setup again.
 
 installer_url=https://raw.githubusercontent.com/Shiro836/waydroid-nvidia/main/packaging/install.sh
 installer=/usr/lib/waydroid-nvidia/install.sh
+arm_repo=https://github.com/casualsnek/waydroid_script
+waydroid_cfg=/var/lib/waydroid/waydroid.cfg
 microg_repo=microg/GmsCore
 fdroid=https://f-droid.org
 gh_min=2.49.0 # the first with "gh attestation"
@@ -19,6 +21,17 @@ driver_version() { cat /sys/module/nvidia/version 2>/dev/null; }
 system_state() { echo "$(driver_version) ${WAYDROID_OPTIONS[*]}"; }
 android_state() { echo "$WAYDROID_MICROG ${WAYDROID_APPS[*]} ${WAYDROID_PROPS[*]}"; }
 
+# The ARM translator Android is set up with
+arm_installed() {
+    case $(sed -n 's/^ro[.]dalvik[.]vm[.]native[.]bridge *= *//p' "$waydroid_cfg" 2>/dev/null) in
+        libndk_translation.so) echo libndk ;;
+        libhoudini.so) echo libhoudini ;;
+        *) echo none ;;
+    esac
+}
+
+arm_ready() { [[ -z $WAYDROID_ARM || $(arm_installed) == "$WAYDROID_ARM" ]]; }
+
 system_ready() {
     [[ -x $installer ]] && opt_has_uninstaller waydroid-nvidia &&
         [[ $(cat "$dir/system" 2>/dev/null) == "$(system_state)" ]]
@@ -29,7 +42,8 @@ module_check() {
         log_info "waydroid-nvidia: only for Debian on amd64, nothing to do"
         return 0
     fi
-    system_ready && [[ $(cat "$dir/android" 2>/dev/null) == "$(android_state)" ]]
+    system_ready && arm_ready &&
+        [[ $(cat "$dir/android" 2>/dev/null) == "$(android_state)" ]]
 }
 
 # Why the system part cannot be done yet, if it cannot
@@ -113,6 +127,44 @@ SCRIPT
     [[ -x $installer ]] || install_release "$1"
     as_root waydroid-nvidia-setup "${WAYDROID_OPTIONS[@]}"
     write_root_file "$dir/system" "$(system_state)"
+}
+
+# usage: install_arm TMPDIR
+# Puts the WAYDROID_ARM translator in place of the current one, with
+# waydroid_script
+install_arm() {
+    local src=$1/waydroid_script current answer status=0
+    current=$(arm_installed)
+
+    git clone --quiet --depth 1 "$arm_repo" "$src"
+    if [[ $WAYDROID_REVIEW == true ]]; then
+        # ':n' goes to the next file, 'q' quits
+        less "$src/main.py" "$src/stuff/general.py" "$src/stuff/ndk.py" \
+            "$src/stuff/houdini.py" "$src/tools/helper.py"
+        read -rp "Run this waydroid_script as root? [y/N] " answer
+        if [[ $answer != [yY] ]]; then
+            log_warn "waydroid-nvidia: ARM translation not changed"
+            return 0
+        fi
+    fi
+
+    [[ $current == none ]] || waydroid_script "$src" uninstall "$current" || status=$?
+    if [[ $status == 0 && $WAYDROID_ARM != none ]]; then
+        waydroid_script "$src" install "$WAYDROID_ARM" || status=$?
+    fi
+    # root's downloads: the cleanup of TMPDIR could not remove them
+    as_root rm -rf "$1/cache"
+    ((status == 0)) || die "waydroid-nvidia: waydroid_script failed"
+}
+
+# usage: waydroid_script SOURCE_DIR ARGUMENT...
+waydroid_script() {
+    local src=$1
+    shift
+    # -B: no root-owned __pycache__ in the clone. -W: its regexes warn on
+    # Python 3.12 and later
+    as_root env XDG_CACHE_HOME="${src%/*}/cache" \
+        python3 -B -W ignore::SyntaxWarning "$src/main.py" "$@"
 }
 
 android_booted() {
@@ -210,8 +262,14 @@ setup_android() {
 module_apply() {
     local tmp reason
 
+    case $WAYDROID_ARM in
+        '' | none | libndk | libhoudini) ;;
+        *) die "waydroid-nvidia: WAYDROID_ARM is libndk, libhoudini or none" ;;
+    esac
+
     if (( DRY_RUN )); then
         log_info "[dry-run] run $installer_url and set it up, with uninstall.sh in $dir"
+        log_info "[dry-run] ARM translation: ${WAYDROID_ARM:-left as it is}"
         log_info "[dry-run] boot Android, then microG=$WAYDROID_MICROG and ${WAYDROID_APPS[*]}"
         return 0
     fi
@@ -228,6 +286,7 @@ module_apply() {
         fi
         install_system "$tmp"
     fi
+    arm_ready || install_arm "$tmp"
 
     if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
         log_warn "waydroid-nvidia: run setup again from a Wayland session, for microG and the apps"

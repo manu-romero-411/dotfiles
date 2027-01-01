@@ -54,6 +54,7 @@ load_host() {
         persist.waydroid.udev=true persist.waydroid.uevent=true
         persist.waydroid.multi_windows=false persist.waydroid.suspend=true
     )
+    WAYDROID_ARM=
     WAYDROID_MICROG=true
     WAYDROID_APPS=(com.aurora.store)
     WAYDROID_REVIEW=true WAYDROID_PROVENANCE=true WAYDROID_TIMEOUT=180
