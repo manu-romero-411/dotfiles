@@ -1,0 +1,12 @@
+#!/bin/zsh
+
+# "python" and "pip" from Homebrew
+export PATH="/opt/homebrew/opt/python/libexec/bin:$PATH"
+
+# The global virtual environment (.chezmoidata/python.yaml). An environment
+# already active wins.
+export VIRTUAL_ENV_DISABLE_PROMPT=1
+if [ -z "${VIRTUAL_ENV:-}" ] && [ -f "$HOME/{{ .pythonVenv.path }}/bin/activate" ]; then
+    unset PIP_USER
+    . "$HOME/{{ .pythonVenv.path }}/bin/activate"
+fi

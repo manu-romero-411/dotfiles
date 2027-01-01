@@ -1,0 +1,7 @@
+# The global virtual environment where pip installs your packages. It sees the
+# system's ones too, so pip only downloads what the system lacks.
+pythonVenv:
+  path: .local/lib/python3       # relative to $HOME
+  python:                        # interpreter that creates it, by OS
+    linux: /usr/bin/python3
+    darwin: /opt/homebrew/bin/python3

@@ -5,6 +5,7 @@ Managed with [chezmoi](https://www.chezmoi.io/). The actual source lives in `hom
 - `home/`: user dotfiles (bash, zsh, git, ssh, scripts in `~/.local/bin`).
 - Per-machine files: `home/.chezmoidata/layers.yaml` groups targets in layers and says which hosts get each one. What is in no layer goes everywhere.
 - Script settings: `~/.config/<script>.conf`.
+- Python packages: a global virtual environment in `~/.local/lib/python3`, active in every shell, so `pip install` works and the system's Python stays untouched. It sees the system's packages too. Path and interpreter are in `home/.chezmoidata/python.yaml`.
 - KDE Plasma settings: only applied if `kde = true` in the chezmoi data (asked by `chezmoi init`). The paths are listed in `home/.chezmoiignore`.
 - XFCE settings: only applied if `xfce = true`. Shortcuts are in `home/.chezmoidata/xfce-shortcuts.yaml`, the dock (Plank) and gedit in `home/.chezmoiscripts/`; `./setup/setup xfce` installs what they use.
 - Document templates: `home/.document-templates/`, copied to the templates folder.

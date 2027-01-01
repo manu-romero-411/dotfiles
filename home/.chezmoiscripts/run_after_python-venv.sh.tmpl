@@ -1,0 +1,47 @@
+{{ if or (eq .chezmoi.os "linux") (eq .chezmoi.os "darwin") -}}
+#!/bin/sh
+# Keeps the global virtual environment (.chezmoidata/python.yaml) working: it
+# creates it, and builds it again when Python gets a new minor version.
+python="{{ index .pythonVenv.python .chezmoi.os }}"
+venv="$HOME/{{ .pythonVenv.path }}"
+old="$venv.old"
+
+if ! "$python" -c 'import ensurepip, venv' 2>/dev/null; then
+    echo "python venv: skipped, $python cannot create one yet (./setup/setup python, then apply again)" >&2
+    exit 0
+fi
+version=$("$python" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+
+# Packages are stored by minor version: a new Python does not see the old ones
+if [ -f "$venv/pyvenv.cfg" ] && [ ! -d "$venv/lib/python$version" ]; then
+    rm -rf "$old"
+    mv "$venv" "$old"
+fi
+
+# On an existing environment this only sets the option: its packages stay
+if [ ! -x "$venv/bin/pip" ] ||
+    ! grep -qx 'include-system-site-packages = true' "$venv/pyvenv.cfg" 2>/dev/null; then
+    echo "python venv: setting up $venv"
+    "$python" -m venv --system-site-packages "$venv" || exit 0
+fi
+# Overrides a "user = true" of your pip.conf, which would install outside it
+printf '[install]\nuser = false\n' > "$venv/pip.conf"
+
+# Install in the new environment what you had asked for in the old one
+if [ -d "$old" ]; then
+    unset PIP_USER
+    packages=$("$venv/bin/python" -m pip list --path "$old"/lib/python*/site-packages \
+        --not-required --exclude pip --exclude-editable --format=freeze) || exit 0
+    failed=""
+    for package in $(echo "$packages" | sed 's/==.*//'); do
+        echo "python venv: reinstalling $package"
+        "$venv/bin/python" -m pip install --quiet "$package" || failed="$failed $package"
+    done
+    if [ -z "$failed" ]; then
+        rm -rf "$old"
+    else
+        echo "python venv: could not reinstall:$failed (will retry on the next apply)" >&2
+        echo "To give up on them, delete $old" >&2
+    fi
+fi
+{{ end -}}

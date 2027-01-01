@@ -1,0 +1,7 @@
+#!/bin/bash
+# The global virtual environment (.chezmoidata/python.yaml): "pip install" works
+# without touching the system's Python. An environment already active wins.
+if [ -z "${VIRTUAL_ENV:-}" ] && [ -f "$HOME/{{ .pythonVenv.path }}/bin/activate" ]; then
+    unset PIP_USER
+    . "$HOME/{{ .pythonVenv.path }}/bin/activate"
+fi

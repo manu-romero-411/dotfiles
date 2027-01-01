@@ -5,3 +5,7 @@
 apt: ttf-mscorefonts-installer fonts-crosextra-carlito fonts-crosextra-caladea
 # Fedora has no package for Microsoft's fonts: modules/fonts.sh downloads them
 fedora: cabextract curl fontconfig google-carlito-fonts google-crosextra-caladea-fonts
+
+[python] Python's venv module, for the global environment chezmoi creates
+apt: python3-venv
+dnf: python3
