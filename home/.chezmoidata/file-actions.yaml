@@ -211,11 +211,11 @@ fileActions:
     run: ~/.local/bin/rename-by-date --ask %F
     needs: ~/.local/bin/rename-by-date
   images-to-pdf:
-    name: Join images into a PDF
-    es: Juntar imágenes en un PDF
+    name: Join images into a PDF…
+    es: Juntar imágenes en un PDF…
     icon: application-pdf
     on: [photos, folders]
-    run: ~/.local/bin/images-to-pdf %F
+    run: ~/.local/bin/images-to-pdf --ask %F
     needs: ~/.local/bin/images-to-pdf
     submenu: photos
   pdf-to-png:
@@ -235,11 +235,11 @@ fileActions:
     needs: ~/.local/bin/pdf-split
     submenu: pdf
   pdf-merge:
-    name: Join PDF files
-    es: Juntar los PDF
+    name: Join PDF files…
+    es: Juntar los PDF…
     icon: application-pdf
     on: pdf
-    run: ~/.local/bin/pdf-merge %F
+    run: ~/.local/bin/pdf-merge --ask %F
     needs: ~/.local/bin/pdf-merge
     submenu: pdf
     multiple: true
