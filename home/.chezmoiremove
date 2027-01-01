@@ -14,3 +14,28 @@
 .local/bin/nsz
 .local/bin/vfio-start-vm
 .local/bin/vfio-win11-nogpu
+# menu entries from before .chezmoiscripts wrote them
+.local/share/kio/servicemenus/appimage-install.desktop
+.local/share/kio/servicemenus/compare-with-meld.desktop
+.local/share/kio/servicemenus/flatten-folder.desktop
+.local/share/kio/servicemenus/folder-from-selection.desktop
+.local/share/kio/servicemenus/lowercase-rename.desktop
+.local/share/kio/servicemenus/open-in-vlc.desktop
+.local/share/kio/servicemenus/open-in-vscode.desktop
+.local/share/kio/servicemenus/send-with-telegram.desktop
+.local/share/kio/servicemenus/video-to-gif.desktop
+.local/share/nemo/actions/appimage-install.nemo_action
+.local/share/nemo/actions/appimage-remove.nemo_action
+.local/share/nemo/actions/compare.nemo_action
+.local/share/nemo/actions/flatten.nemo_action
+.local/share/nemo/actions/folder-from-selection.nemo_action
+.local/share/nemo/actions/lowercase.nemo_action
+.local/share/nemo/actions/telegram.nemo_action
+.local/share/nemo/actions/video-to-gif.nemo_action
+.local/share/nemo/actions/vlc.nemo_action
+.local/share/nemo/actions/vscode.nemo_action
+# video-to-gif is now a command of photodoc-converters, installed as a link
+{{- $gif := lstat (joinPath .chezmoi.homeDir ".local/bin/video-to-gif") }}
+{{- if and $gif (eq $gif.type "file") }}
+.local/bin/video-to-gif
+{{- end }}

@@ -1,13 +1,16 @@
-{{- $match := dict "files" "Extensions=nodirs;" "folders" "Extensions=dir;" "all" "Extensions=any;" "videos" "Mimetypes=video/*;" "appimages" "Extensions=AppImage;" -}}
+{{- $a := .action -}}
+{{- $on := $a.on }}{{ if kindIs "string" $on }}{{ $on = list $on }}{{ end -}}
+{{- $first := index .types (first $on) -}}
 [Nemo Action]
-Name={{ .action.name }}
-Name[es]={{ .action.es }}
-Icon-Name={{ .action.icon }}
+Name={{ $a.name }}
+Name[es]={{ $a.es }}
+Icon-Name={{ $a.icon }}
 # Nemo gives paths with %F only: %f is a bare file name
-Exec={{ .action.run | replace "~/" (print .home "/") | replace "%f" "%F" }}
+Exec={{ $a.run | replace "~/" (print .home "/") | replace "%f" "%F" }}
 Quote=double
-Selection={{ if eq .action.on "appimages" }}s{{ else }}notnone{{ end }}
-{{ index $match .action.on }}
-{{- with index .action "needs" }}
-Dependencies={{ . }};
+Selection={{ if index $a "multiple" }}m{{ else if contains "%f" $a.run }}s{{ else }}notnone{{ end }}
+{{ if and (eq (len $on) 1) (hasKey $first "nemo") -}}
+{{ $first.nemo }}
+{{- else -}}
+Mimetypes={{ range $on }}{{ range (index $.types .).mime }}{{ . }};{{ end }}{{ end }}
 {{- end }}

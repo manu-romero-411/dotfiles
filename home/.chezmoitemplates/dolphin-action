@@ -1,17 +1,22 @@
-{{- $types := dict "files" "all/allfiles" "folders" "inode/directory" "all" "all/all" "videos" "video/*" -}}
+{{- $a := .action -}}
+{{- $on := $a.on }}{{ if kindIs "string" $on }}{{ $on = list $on }}{{ end -}}
 [Desktop Entry]
 Type=Service
-MimeType={{ index $types .action.on }};
+MimeType={{ range $on }}{{ range (index $.types .).mime }}{{ . }};{{ end }}{{ end }}
 Actions=run;
-{{- if index .action "top" }}
+{{- if index $a "top" }}
 X-KDE-Priority=TopLevel
 {{- end }}
-{{- with index .action "needs" }}
-TryExec={{ . }}
+{{- with index $a "submenu" }}
+X-KDE-Submenu={{ (index $.submenus .).name }}
+X-KDE-Submenu[es]={{ (index $.submenus .).es }}
+{{- end }}
+{{- if index $a "multiple" }}
+X-KDE-MinNumberOfUrls=2
 {{- end }}
 
 [Desktop Action run]
-Name={{ .action.name }}
-Name[es]={{ .action.es }}
-Icon={{ .action.icon }}
-Exec={{ .action.run | replace "~/" (print .home "/") }}
+Name={{ $a.name }}
+Name[es]={{ $a.es }}
+Icon={{ $a.icon }}
+Exec={{ $a.run | replace "~/" (print .home "/") }}

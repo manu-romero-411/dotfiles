@@ -1,0 +1,27 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/bin/sh
+# Writes the context menu files of Dolphin and Nemo from
+# .chezmoidata/file-actions.yaml (Thunar's is .config/Thunar/uca.xml.tmpl).
+# Those written before go first, so a removed entry leaves nothing behind.
+dolphin="$HOME/.local/share/kio/servicemenus"
+nemo="$HOME/.local/share/nemo/actions"
+rm -f "$dolphin"/dotfiles-*.desktop "$nemo"/dotfiles-*.nemo_action
+{{ range $manager, $wanted := dict "dolphin" .kde "nemo" (index . "xfce") -}}
+{{- if $wanted }}
+mkdir -p "${{ $manager }}"
+{{-   range $id, $action := $.fileActions }}
+{{-     $needs := index $action "needs" | default "sh" | replace "~/" (print $.chezmoi.homeDir "/") }}
+{{-     if and (has $manager (index $action "only" | default (list "dolphin" "nemo"))) (lookPath $needs) }}
+{{-       $data := dict "action" $action "types" $.fileTypes "submenus" $.fileSubmenus "home" $.chezmoi.homeDir }}
+{{-       $extension := eq $manager "dolphin" | ternary "desktop" "nemo_action" }}
+cat > "${{ $manager }}/dotfiles-{{ $id }}.{{ $extension }}" <<'ENTRY'
+{{ includeTemplate (print $manager "-action") $data | trim }}
+ENTRY
+{{-       if eq $manager "dolphin" }}
+chmod 755 "$dolphin/dotfiles-{{ $id }}.desktop"
+{{-       end }}
+{{-     end }}
+{{-   end }}
+{{- end }}
+{{- end }}
+{{ end -}}

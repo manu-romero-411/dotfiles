@@ -1,14 +1,41 @@
-# Context menu entries of the file managers: Dolphin, Thunar and Nemo.
+# Context menu entries of the file managers: Dolphin, Thunar and Nemo. An entry
+# here is all it takes: "chezmoi apply" writes the files of the three.
 #
-#   on     files, folders, all, videos or appimages
-#   run    command; %F is the selection (%f a single file), "~/" your home
-#   needs  program without which the entry is hidden (Thunar: run
-#          "chezmoi apply" again after installing it)
-#   top    first level of the Dolphin menu instead of its "Actions" submenu
-#
-# To add one: an entry here, plus a one-line file for each file manager
-# (.local/share/kio/servicemenus and .local/share/nemo/actions). Thunar takes
-# every entry from here.
+#   on        types of fileTypes, one or a list
+#   run       command; %F is the selection (%f a single file), "~/" your home
+#   needs     program without which the entry is left out (run "chezmoi apply"
+#             again after installing it)
+#   top       first level of the Dolphin menu instead of its "Actions" submenu
+#   submenu   submenu of fileSubmenus (Dolphin and Thunar; Nemo has none)
+#   multiple  needs at least two files (Dolphin and Nemo)
+#   only      file managers that get it: dolphin, thunar, nemo (default: all)
+
+# What "on" can name: mime types for Dolphin and Nemo (nemo, if set, is its rule
+# instead), file categories of Thunar, and the extensions Thunar has to match
+fileTypes:
+  files: {mime: [all/allfiles], nemo: "Extensions=nodirs;", thunar: [audio-files, image-files, other-files, text-files, video-files]}
+  folders: {mime: [inode/directory], nemo: "Extensions=dir;", thunar: [directories]}
+  all: {mime: [all/all], nemo: "Extensions=any;", thunar: [audio-files, image-files, other-files, text-files, video-files, directories]}
+  images: {mime: [image/*], thunar: [image-files]}
+  videos: {mime: [video/*], thunar: [video-files]}
+  # the image formats photodoc-converters can edit
+  photos:
+    mime: [image/jpeg, image/png, image/webp, image/bmp, image/tiff, image/heic, image/heif]
+    patterns: [jpg, jpeg, png, webp, bmp, tif, tiff, heic, heif]
+    thunar: [image-files]
+  heic: {mime: [image/heic, image/heif], patterns: [heic, heif], thunar: [image-files]}
+  png: {mime: [image/png], patterns: [png], thunar: [image-files]}
+  webp: {mime: [image/webp], patterns: [webp], thunar: [image-files]}
+  pdf: {mime: [application/pdf], patterns: [pdf], thunar: [other-files]}
+  appimages:
+    mime: [application/vnd.appimage, application/x-appimage, application/x-iso9660-appimage]
+    nemo: "Extensions=AppImage;"
+    patterns: [AppImage, appimage]
+    thunar: [other-files]
+
+fileSubmenus:
+  media: {name: "Photos, videos and PDF", es: "Fotos, vídeos y PDF"}
+
 fileActions:
   vscode:
     name: Open in Visual Studio Code
@@ -59,13 +86,6 @@ fileActions:
     icon: edit-rename
     on: all
     run: ~/.local/bin/lowercase-rename %F
-  video-to-gif:
-    name: Convert to GIF
-    es: Convertir a GIF
-    icon: image-gif
-    on: videos
-    run: ~/.local/bin/video-to-gif %F
-    needs: ffmpeg
   appimage-install:
     name: Install AppImage
     es: Instalar AppImage
@@ -84,9 +104,149 @@ fileActions:
     icon: utilities-terminal
     on: folders
     run: exo-open --working-directory %f --launch TerminalEmulator
+    only: [thunar]
   search-here:
     name: Search in this folder
     es: Buscar en esta carpeta
     icon: org.xfce.catfish
     on: folders
     run: catfish --path=%f
+    only: [thunar]
+  # --- photodoc-converters (its own repository installs the commands) -------
+  heic-to-jpg:
+    name: Convert to JPG
+    es: Convertir a JPG
+    icon: image-jpeg
+    on: heic
+    run: ~/.local/bin/heic-to-jpg %F
+    needs: ~/.local/bin/heic-to-jpg
+    submenu: media
+  image-to-jpg:
+    name: Convert to JPG
+    es: Convertir a JPG
+    icon: image-jpeg
+    on: [webp, png]
+    run: ~/.local/bin/image-to-jpg %F
+    needs: ~/.local/bin/image-to-jpg
+    submenu: media
+  heic-to-png:
+    name: Convert to PNG
+    es: Convertir a PNG
+    icon: image-png
+    on: heic
+    run: ~/.local/bin/heic-to-png %F
+    needs: ~/.local/bin/heic-to-png
+    submenu: media
+  webp-to-png:
+    name: Convert to PNG
+    es: Convertir a PNG
+    icon: image-png
+    on: webp
+    run: ~/.local/bin/webp-to-png %F
+    needs: ~/.local/bin/webp-to-png
+    submenu: media
+  png-to-bmp:
+    name: Convert to BMP…
+    es: Convertir a BMP…
+    icon: image-bmp
+    on: png
+    run: ~/.local/bin/png-to-bmp --ask %F
+    needs: ~/.local/bin/png-to-bmp
+    submenu: media
+  image-resize:
+    name: Resize…
+    es: Redimensionar…
+    icon: transform-scale
+    on: photos
+    run: ~/.local/bin/image-resize --ask %F
+    needs: ~/.local/bin/image-resize
+    submenu: media
+  rotate-right:
+    name: Rotate right
+    es: Girar a la derecha
+    icon: object-rotate-right
+    on: photos
+    run: ~/.local/bin/image-turn --right %F
+    needs: ~/.local/bin/image-turn
+    submenu: media
+  rotate-left:
+    name: Rotate left
+    es: Girar a la izquierda
+    icon: object-rotate-left
+    on: photos
+    run: ~/.local/bin/image-turn --left %F
+    needs: ~/.local/bin/image-turn
+    submenu: media
+  mirror-horizontal:
+    name: Mirror horizontally
+    es: Espejo horizontal
+    icon: object-flip-horizontal
+    on: photos
+    run: ~/.local/bin/image-turn --horizontal %F
+    needs: ~/.local/bin/image-turn
+    submenu: media
+  mirror-vertical:
+    name: Mirror vertically
+    es: Espejo vertical
+    icon: object-flip-vertical
+    on: photos
+    run: ~/.local/bin/image-turn --vertical %F
+    needs: ~/.local/bin/image-turn
+    submenu: media
+  video-to-gif:
+    name: Convert to GIF
+    es: Convertir a GIF
+    icon: image-gif
+    on: videos
+    run: ~/.local/bin/video-to-gif %F
+    needs: ~/.local/bin/video-to-gif
+    submenu: media
+  rename-by-date:
+    name: Rename by capture date
+    es: Renombrar por fecha de captura
+    icon: edit-rename
+    on: [images, videos, folders]
+    run: ~/.local/bin/rename-by-date --ask %F
+    needs: ~/.local/bin/rename-by-date
+    submenu: media
+  images-to-pdf:
+    name: Join images into a PDF
+    es: Juntar imágenes en un PDF
+    icon: application-pdf
+    on: [photos, folders]
+    run: ~/.local/bin/images-to-pdf %F
+    needs: ~/.local/bin/images-to-pdf
+    submenu: media
+  pdf-to-png:
+    name: Pages to PNG…
+    es: Páginas a PNG…
+    icon: image-png
+    on: pdf
+    run: ~/.local/bin/pdf-to-png --ask %F
+    needs: ~/.local/bin/pdf-to-png
+    submenu: media
+  pdf-split:
+    name: Split into pages
+    es: Separar en páginas
+    icon: edit-cut
+    on: pdf
+    run: ~/.local/bin/pdf-split %F
+    needs: ~/.local/bin/pdf-split
+    submenu: media
+  pdf-merge:
+    name: Join PDF files
+    es: Juntar los PDF
+    icon: application-pdf
+    on: pdf
+    run: ~/.local/bin/pdf-merge %F
+    needs: ~/.local/bin/pdf-merge
+    submenu: media
+    multiple: true
+  pdf-to-markdown:
+    name: Convert to Markdown
+    es: Convertir a Markdown
+    icon: text-markdown
+    on: pdf
+    run: ~/.local/bin/pdf-to-markdown %F
+    needs: ~/.local/bin/pdf-to-markdown
+    submenu: media

@@ -1,20 +1,36 @@
 {{- /* Every entry of .chezmoidata/file-actions.yaml */ -}}
 <?xml version="1.0" encoding="UTF-8"?>
 <actions>
-{{- $media := list "audio-files" "image-files" "other-files" "text-files" "video-files" }}
-{{- $types := dict "files" $media "folders" (list "directories") "all" (append $media "directories") "videos" (list "video-files") "appimages" (list "other-files") }}
+{{- $lang := hasPrefix "es" (env "LANG") | ternary "es" "name" }}
 {{- range $id, $a := .fileActions }}
-{{- /* Thunar cannot hide entries by itself: leave out those of missing programs */ -}}
-{{- if lookPath (index $a "needs" | default "sh") }}
+{{- /* leave out the entries of missing programs */ -}}
+{{- $needs := index $a "needs" | default "sh" | replace "~/" (print $.chezmoi.homeDir "/") }}
+{{- if and (has "thunar" (index $a "only" | default (list "thunar"))) (lookPath $needs) }}
+{{- $on := $a.on }}{{ if kindIs "string" $on }}{{ $on = list $on }}{{ end }}
+{{- $categories := list }}
+{{- $patterns := list }}
+{{- $any := false }}
+{{- range $on }}
+{{-   $type := index $.fileTypes . }}
+{{-   $categories = concat $categories $type.thunar }}
+{{-   if hasKey $type "patterns" }}
+{{-     range $type.patterns }}{{ $patterns = concat $patterns (list (print "*." .) (print "*." (upper .))) }}{{ end }}
+{{-   else }}
+{{-     $any = true }}
+{{-   end }}
+{{- end }}
 <action>
     <icon>{{ $a.icon }}</icon>
     <name>{{ $a.name }}</name>
     <name xml:lang="es">{{ $a.es }}</name>
+{{- with index $a "submenu" }}
+    <submenu>{{ index (index $.fileSubmenus .) $lang }}</submenu>
+{{- end }}
     <unique-id>{{ $id }}</unique-id>
     <command>{{ $a.run | replace "~/" (print $.chezmoi.homeDir "/") }}</command>
     <description></description>
-    <patterns>{{ if eq $a.on "appimages" }}*.AppImage;*.appimage{{ else }}*{{ end }}</patterns>
-{{- range index $types $a.on }}
+    <patterns>{{ if $any }}*{{ else }}{{ $patterns | uniq | join ";" }}{{ end }}</patterns>
+{{- range $categories | uniq }}
     <{{ . }}/>
 {{- end }}
 </action>

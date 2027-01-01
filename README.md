@@ -9,7 +9,7 @@ Managed with [chezmoi](https://www.chezmoi.io/). The actual source lives in `hom
 - KDE Plasma settings: only applied if `kde = true` in the chezmoi data (asked by `chezmoi init`). The paths are listed in `home/.chezmoiignore`.
 - XFCE settings: only applied if `xfce = true`. Shortcuts are in `home/.chezmoidata/xfce-shortcuts.yaml`, the dock (Plank) and gedit in `home/.chezmoiscripts/`; `./setup/setup xfce` installs what they use.
 - Document templates: `home/.document-templates/`, copied to the templates folder.
-- File manager context menus (Dolphin, Thunar, Nemo): `home/.chezmoidata/file-actions.yaml`.
+- File manager context menus (Dolphin, Thunar, Nemo): `home/.chezmoidata/file-actions.yaml`, one entry each. The photo, video and PDF ones run the commands of [photodoc-converters](https://github.com/manu-romero-411/photodoc-converters), which is installed from its own repository.
 - `setup/`: system-level installers and tweaks, see [setup/README.md](setup/README.md).
 - `system/etc/`: `/etc` files to copy by hand (samba, sudoers, udev).
 
