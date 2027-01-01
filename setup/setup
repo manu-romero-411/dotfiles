@@ -46,7 +46,9 @@ load_host() {
     TARGETS=()
     FLATPAK_FILESYSTEMS=(home)
     RETROBOX_OPTIONS=(--user)
-    # options of waydroid-nvidia-setup, then what happens inside Android
+    # options of the upstream installer and of waydroid-nvidia-setup, then what
+    # happens inside Android
+    WAYDROID_INSTALLER_OPTIONS=()
     WAYDROID_OPTIONS=(-s VANILLA --mode nvidia-prolapse)
     WAYDROID_PROPS=(
         persist.waydroid.udev=true persist.waydroid.uevent=true

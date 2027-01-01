@@ -59,9 +59,14 @@ write_root_file() {
     printf '%s\n' "$content" | as_root tee "$path" >/dev/null
 }
 
+# usage: pkg_installed PACKAGE[:ARCH]
 pkg_installed() {
+    local arch=$ARCH
+    [[ $1 != *:* ]] || arch=${1#*:}
     case $PM in
-        apt) [[ $(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null) == installed ]] ;;
+        # one line for each architecture it is installed for
+        apt) dpkg-query -W -f='${db:Status-Status} ${Architecture}\n' "$1" 2>/dev/null |
+            grep -xE "installed ($arch|all)" >/dev/null ;;
         dnf) rpm -q "$1" &>/dev/null ;;
     esac
 }

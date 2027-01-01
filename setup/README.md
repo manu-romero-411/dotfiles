@@ -154,6 +154,7 @@ Set in the host file; a module with no value does nothing.
 | `KERNEL_PARAMS` | `kernel-params` | extra kernel command line parameters |
 | `ETHERNET_RELOAD_MODULE` | `ethernet-resume` | network driver reloaded after suspend |
 | `RETROBOX_OPTIONS` | `retrobox` | options of the Retrobox installer (`--user` by default) |
+| `WAYDROID_INSTALLER_OPTIONS` | `waydroid-nvidia` | options of the upstream installer, such as `--tag v0.4.0` (none) |
 | `WAYDROID_OPTIONS` | `waydroid-nvidia` | options of `waydroid-nvidia-setup` (`-s VANILLA --mode nvidia-prolapse`) |
 | `WAYDROID_PROPS` | `waydroid-nvidia` | Waydroid properties, as `name=value` |
 | `WAYDROID_MICROG` | `waydroid-nvidia` | install microG (`true`) |

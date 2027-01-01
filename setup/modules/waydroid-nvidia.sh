@@ -6,7 +6,7 @@
 # running this again does it. To upgrade, run /opt/waydroid-nvidia/uninstall.sh
 # and then setup again.
 
-repo=Shiro836/waydroid-nvidia
+installer_url=https://raw.githubusercontent.com/Shiro836/waydroid-nvidia/main/packaging/install.sh
 installer=/usr/lib/waydroid-nvidia/install.sh
 microg_repo=microg/GmsCore
 fdroid=https://f-droid.org
@@ -55,14 +55,10 @@ blocker() {
 }
 
 # usage: install_release TMPDIR
-# Latest release, with the installer of that same release
+# The upstream installer, which picks the release by itself
 install_release() {
-    local tmp=$1 tag token answer
-    tag=$(git ls-remote --tags --refs "https://github.com/$repo.git" |
-        sed -n 's|.*refs/tags/\(v[0-9][0-9.]*\)$|\1|p' | sort -V | tail -n 1)
-    [[ -n $tag ]] || die "waydroid-nvidia: no release found in $repo"
-    curl -fsSL -o "$tmp/install.sh" \
-        "https://raw.githubusercontent.com/$repo/$tag/packaging/install.sh"
+    local tmp=$1 token answer
+    curl -fsSL -o "$tmp/install.sh" "$installer_url"
     if [[ $WAYDROID_REVIEW == true ]]; then
         less "$tmp/install.sh"
         read -rp "Run this installer as root? [y/N] " answer
@@ -74,7 +70,7 @@ install_release() {
     # the installer runs gh as you, but without access to your keyring
     token=$(gh auth token 2>/dev/null) || token=
     GH_TOKEN=$token as_root --preserve-env=GH_TOKEN \
-        bash "$tmp/install.sh" --tag "$tag" --no-deps
+        bash "$tmp/install.sh" --no-deps "${WAYDROID_INSTALLER_OPTIONS[@]}"
 }
 
 # usage: install_system TMPDIR
@@ -215,7 +211,7 @@ module_apply() {
     local tmp reason
 
     if (( DRY_RUN )); then
-        log_info "[dry-run] install the latest release of $repo in $dir and set it up"
+        log_info "[dry-run] run $installer_url and set it up, with uninstall.sh in $dir"
         log_info "[dry-run] boot Android, then microG=$WAYDROID_MICROG and ${WAYDROID_APPS[*]}"
         return 0
     fi
